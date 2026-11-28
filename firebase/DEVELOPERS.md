@@ -48,7 +48,7 @@ The existing release workflow deploys `firebase/firestore.rules` before publishi
 
 Open **Settings → Developer settings → View as user**, enter the account email, and confirm. Pending board/settings writes must finish first. The app loads that user's private cloud boards, shared boards, template, automation configuration, theme, and release channel. Your own local boards and preferences are kept separately, with no merging. Data that exists only on a different offline phone cannot be retrieved.
 
-An eye icon and the entered account email appear at the top right, with the beta build number below when applicable. Tap this control and select **End viewing** to restore your own account. It stays available while boards are connecting. Viewing another developer exposes that account's developer permissions but cannot start nested viewing sessions.
+An eye icon and the entered account email appear at the top right, with the beta build number below when applicable. Tap this control and select **Stop viewing as** to restore your own account. It stays available while boards are connecting. Viewing another developer exposes that account's developer permissions but cannot start nested viewing sessions.
 
 These are real edits: creating/deleting/moving work items, changing columns, sharing boards and managing board invitations use the selected user's identity and permissions. The original developer's board ownership or role grants do not carry over. Ordinary readers remain read-only. Developer memberships remain immutable, even when viewing a developer.
 
