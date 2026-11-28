@@ -147,3 +147,5 @@ Each board now has a collapsible **Board permissions** section. Enable collabora
 ## Developer view-as
 
 Developer accounts can use **Settings → Developer settings → View as user** to temporarily operate on another account’s cloud boards and portable settings. The eye/email control at the top right ends viewing and restores the developer’s profile. This works on Firebase Spark with Anonymous authentication enabled; see [setup and session behavior](../firebase/DEVELOPERS.md#view-as-another-user-spark-plan). Changes affect real data with the selected account’s permissions. Backup folder grants and reminder alert subscriptions remain device-specific.
+
+Emails without a registered app profile open a saved local unsigned profile with normal first-run defaults and Sign up/Sign in actions. Re-entering the same email restores that local configuration. Signup uploads its boards and portable settings without changing the developer’s own account; existing accounts require their password when using the Sign in option.

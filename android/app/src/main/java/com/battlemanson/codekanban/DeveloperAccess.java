@@ -28,7 +28,7 @@ final class DeveloperAccess {
     private void changed(){Host current=host.get();if(current!=null)current.developerAccessChanged();}
     private void stop(){operations=0;if(membership!=null)membership.remove();if(inbox!=null)inbox.remove();membership=inbox=null;uid="";developer=false;invitations.clear();changed();}
     void refresh(){stop();start();}
-    private void start(){FirebaseUser user=auth.getCurrentUser();if(user==null||membership!=null)return;uid=ViewAs.uid(user);final String account=uid;
+    private void start(){if(ViewAs.guest())return;FirebaseUser user=auth.getCurrentUser();if(user==null||membership!=null)return;uid=ViewAs.uid(user);final String account=uid;
         membership=db.collection("developers").document(account).addSnapshotListener(MetadataChanges.INCLUDE,(document,error)->{if(!account.equals(uid))return;boolean allowed=error==null&&document!=null&&document.exists()&&!document.getMetadata().isFromCache()&&!document.getMetadata().hasPendingWrites()&&Boolean.TRUE.equals(document.get("enabled"));if(allowed!=developer){developer=allowed;changed();}});
         if(ViewAs.verified(user)&&ViewAs.email(user)!=null)inbox=db.collection("developerInvites").whereEqualTo("email",ViewAs.email(user).toLowerCase(Locale.ROOT)).addSnapshotListener(MetadataChanges.INCLUDE,(snapshot,error)->{if(!account.equals(uid))return;invitations.clear();if(error==null&&snapshot!=null&&!snapshot.getMetadata().isFromCache()&&!snapshot.getMetadata().hasPendingWrites())for(DocumentSnapshot doc:snapshot.getDocuments())if("pending".equals(doc.getString("state")))invitations.add(doc);changed();});
     }

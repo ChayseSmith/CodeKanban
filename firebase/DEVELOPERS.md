@@ -65,3 +65,15 @@ A session grant is stored at `developerSessions/{anonymousAuthUid}` and identifi
 The ordinary Firebase sign-in remains intact. View caches and board files are session-scoped in Android cache storage, and viewed preferences are namespaced separately. Viewing is not resumed after process death; orphaned grants expire on the server. Anonymous Auth accounts can remain in Authentication after sessions end; these accounts have no ordinary developer role or access after the grant is gone/expired. Administrators can delete unused anonymous accounts in the console.
 
 Security tests cover identity spoofing, actor/target separation, session expiry, permission downgrades, nested-session denial, developer revocation, settings isolation, verified invitation acceptance and eight-level inherited board writes.
+
+## Unsigned profiles for emails without a registered profile
+
+Entering an email with no `userDirectory` match now opens a separate local, unsigned profile instead of reporting an error. It has the same first-run defaults as a new installation, with Create board and the standard default columns. It does not inherit your developer boards, templates, automations or other account preferences. The viewing-as eye/email control still restores your developer account.
+
+Unsigned profiles are saved on this phone using a stable namespace for the developer UID and normalized email. Stop viewing and enter the same email later to reopen its saved boards and settings. Different emails and different developer accounts are isolated. Creating a local profile does not create a Firebase Authentication account or grant access to another account's cloud data.
+
+Choose **Sign up to sync this profile** on Boards, or **Settings → Cloud sync → Sign up**. Enter a password to create an Email/Password account for the displayed email. The app then uploads this profile's boards and portable settings, registers the new account's email, and keeps the developer's own sign-in separate. You can send email verification and refresh that account from Cloud sync. Once its cloud writes finish, subsequent viewing by email uses the registered cloud account normally.
+
+A missing app-directory entry does not prove that an Authentication account does not exist: older accounts may not have registered an app profile yet. Signup will not overwrite an existing account. Use **Sign in** with that account's password instead; its cloud boards are merged with the unsigned profile's boards and its stored account settings load. No password is stored in the local board/profile files.
+
+Unsigned profiles remain local until you sign up/sign in and finish uploading. They are not shared or available on other devices just by knowing the email. The existing developer-session expiry/revocation behavior also applies to the viewing UI; ending it leaves the saved local profile available for later use.

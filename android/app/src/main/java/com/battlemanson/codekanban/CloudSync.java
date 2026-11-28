@@ -19,7 +19,7 @@ final class CloudSync {
     final FirebaseAuth auth=ViewAs.auth();
     private final FirebaseFirestore db=ViewAs.db();private final Context context;private final SharedPreferences prefs;
     private WeakReference<Host> host=new WeakReference<>(null);private ListenerRegistration listener;private CloudReplica replica;private String uid="",status="Not connected";private boolean writing,needsApply,linking,blocked;
-    private CloudSync(Context context){this.context=context;prefs=context.getSharedPreferences(ViewAs.scope()+"cloud_sync",Context.MODE_PRIVATE);authListener=a->{stop();if(a.getCurrentUser()!=null&&ViewAs.uid(a.getCurrentUser()).equals(prefs.getString("linkedUid",""))&&host.get()!=null)start();else update("Sign in, then choose how to connect your boards.");};auth.addAuthStateListener(authListener);}
+    private CloudSync(Context context){this.context=context;prefs=context.getSharedPreferences(ViewAs.scope()+"cloud_sync",Context.MODE_PRIVATE);authListener=a->{stop();if(ViewAs.guest())return;if(a.getCurrentUser()!=null&&ViewAs.uid(a.getCurrentUser()).equals(prefs.getString("linkedUid",""))&&host.get()!=null)start();else update("Sign in, then choose how to connect your boards.");};auth.addAuthStateListener(authListener);}
     static void reset(){if(instance!=null){instance.host=new WeakReference<>(null);instance.auth.removeAuthStateListener(instance.authListener);instance.stop();}instance=null;}
     boolean pending(){return writing||linking||replica!=null&&!replica.pending.isEmpty();}
     String status(){return status+(replica==null?"":" · "+replica.pending.size()+" pending changes");}
@@ -51,8 +51,7 @@ final class CloudSync {
         FirebaseUser user=auth.getCurrentUser();Host current=host.get();if(user==null||current==null||linking)return;if(writing||replica!=null&&!replica.pending.isEmpty()){update("Finish syncing pending changes before reconnecting. Publish the rules and use Retry sync if uploads are blocked.");return;}final String account=ViewAs.uid(user);linking=true;update("Connecting to cloud boards…");
         collection(account).get(Source.SERVER).addOnCompleteListener(task->{linking=false;if(auth.getCurrentUser()==null||!account.equals(ViewAs.uid(auth.getCurrentUser()))||host.get()==null)return;
             if(!task.isSuccessful()){update("Could not connect: "+(task.getException()==null?"Unknown error":task.getException().getMessage())+". Publish the Firestore rules and try again.");return;}
-            try{CloudReplica next=new CloudReplica();next.records.putAll(read(task.getResult()));Host target=host.get();Map<String,String> local=CloudRecords.encode(target.cloudData());
-                if(upload){Map<String,String> before=new TreeMap<>();for(String id:local.keySet())if(next.records.containsKey(id)&&!next.records.get(id).equals(CloudRecords.DELETED))before.put(id,next.records.get(id));next.lastLocal.putAll(before);next.local(local);}
+            try{Host target=host.get();Map<String,String> local=CloudRecords.encode(target.cloudData());CloudReplica next=CloudReplica.connect(read(task.getResult()),local,upload);
                 JSONArray boards=CloudRecords.decode(next.records);if(!target.cloudApply(boards,true)){update("Could not save cloud boards locally; connection was not enabled.");return;}
                 next.lastLocal.clear();next.lastLocal.putAll(CloudRecords.encode(target.cloudData()));persist(next,account);if(!prefs.edit().putString("linkedUid",account).commit())throw new IOException("Could not save cloud account selection.");
                 stop();uid=account;replica=next;start();update("Connected to Firestore");

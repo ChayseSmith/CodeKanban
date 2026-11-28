@@ -7,6 +7,8 @@ final class CloudReplica {
     final Map<String,String> records=new TreeMap<>(),lastLocal=new TreeMap<>();
     final Map<String,Write> pending=new TreeMap<>();
     static final class Write {final String json,token;Write(String json,String token){this.json=json;this.token=token;}}
+    /** Merge uploads without treating cloud-only boards as local deletions. */
+    static CloudReplica connect(Map<String,String> remote,Map<String,String> local,boolean upload)throws JSONException{CloudReplica next=new CloudReplica();next.records.putAll(remote);if(upload){for(String id:local.keySet())if(remote.containsKey(id)&&!CloudRecords.DELETED.equals(remote.get(id)))next.lastLocal.put(id,remote.get(id));next.local(local);}return next;}
     void local(Map<String,String> input)throws JSONException{
         Map<String,String> next=new TreeMap<>(input);
         // Removing/moving one card shifts array indexes of its neighbors. Keep their
