@@ -24,7 +24,8 @@ import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class MainActivity extends Activity implements CloudSync.Host, CloudSharing.Host {
+public class MainActivity extends Activity implements CloudSync.Host, CloudSharing.Host, DeveloperAccess.Host {
+    private DeveloperAccess developerAccess;private boolean developerExpanded,developerUiDirty;private AlertDialog developerInviteDialog;
     private CloudSharing sharing;private final Set<String> expandedPermissions=new HashSet<>();
     private CloudSync cloudSync;private boolean applyingCloud,cloudExpanded;private TextView cloudStatusLabel;
     private int INK, MUTED, ACCENT, BG, SURFACE, BORDER; private boolean dark;
@@ -72,10 +73,10 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         if(!dark&&android.os.Build.VERSION.SDK_INT>=35)systemUi|=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         getWindow().getDecorView().setSystemUiVisibility(systemUi);
         skipNextUpdateCheck=getIntent()!=null&&"com.battlemanson.codekanban.OPEN_REMINDER".equals(getIntent().getAction());
-        load();if(data!=null)try{automationBaseline=BoardTemplate.copy(data);}catch(JSONException e){error("Could not initialize automations",e.getMessage());}migrateLegacyReminders();if(data!=null)try{if(ReminderSubscriptions.prepare(this,data,false))save();}catch(JSONException e){error("Could not initialize reminder subscriptions",e.getMessage());}if(getIntent().getBooleanExtra("settingsOpen",false)){tab="settings";getIntent().removeExtra("settingsOpen");}cloudSync=CloudSync.get(this);sharing=CloudSharing.get(this);show();openReminder(getIntent());
+        load();if(data!=null)try{automationBaseline=BoardTemplate.copy(data);}catch(JSONException e){error("Could not initialize automations",e.getMessage());}migrateLegacyReminders();if(data!=null)try{if(ReminderSubscriptions.prepare(this,data,false))save();}catch(JSONException e){error("Could not initialize reminder subscriptions",e.getMessage());}if(getIntent().getBooleanExtra("settingsOpen",false)){tab="settings";getIntent().removeExtra("settingsOpen");}cloudSync=CloudSync.get(this);sharing=CloudSharing.get(this);developerAccess=DeveloperAccess.get(this);show();openReminder(getIntent());
     }
-    @Override protected void onResume(){super.onResume();if(cloudSync!=null&&data!=null)cloudSync.attach(this);if(sharing!=null&&data!=null)sharing.attach(this);UpdateManager.attach(this);updateHandler.removeCallbacks(betaUpdateCheck);updateHandler.postDelayed(betaUpdateCheck,UpdatePolling.INTERVAL);updateHandler.removeCallbacks(automationTick);updateHandler.postDelayed(automationTick,60_000);evaluateAutomations();syncReminders();UpdateManager updates=new UpdateManager(this);boolean pending=updates.resumePending();if(skipNextUpdateCheck)skipNextUpdateCheck=false;else if(!pending&&data!=null)updates.checkOnResume();}
-    @Override protected void onStop(){if(sharing!=null)sharing.detach(this);if(cloudSync!=null)cloudSync.detach(this);updateHandler.removeCallbacks(automationTick);updateHandler.removeCallbacks(betaUpdateCheck);UpdateManager.detach(this);super.onStop();}
+    @Override protected void onResume(){super.onResume();if(developerAccess!=null)developerAccess.attach(this);if(cloudSync!=null&&data!=null)cloudSync.attach(this);if(sharing!=null&&data!=null)sharing.attach(this);UpdateManager.attach(this);updateHandler.removeCallbacks(betaUpdateCheck);updateHandler.postDelayed(betaUpdateCheck,UpdatePolling.INTERVAL);updateHandler.removeCallbacks(automationTick);updateHandler.postDelayed(automationTick,60_000);evaluateAutomations();syncReminders();UpdateManager updates=new UpdateManager(this);boolean pending=updates.resumePending();if(skipNextUpdateCheck)skipNextUpdateCheck=false;else if(!pending&&data!=null)updates.checkOnResume();}
+    @Override protected void onStop(){if(developerAccess!=null)developerAccess.detach(this);if(sharing!=null)sharing.detach(this);if(cloudSync!=null)cloudSync.detach(this);updateHandler.removeCallbacks(automationTick);updateHandler.removeCallbacks(betaUpdateCheck);UpdateManager.detach(this);super.onStop();}
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==2001)syncReminders();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent!=null&&"com.battlemanson.codekanban.OPEN_REMINDER".equals(intent.getAction()))skipNextUpdateCheck=true;openReminder(intent);}
     private void openReminder(Intent intent){if(intent!=null&&ReminderSubscriptions.OPEN.equals(intent.getAction())){tab="reminders";show();intent.setAction(null);return;}if(intent==null||!"com.battlemanson.codekanban.OPEN_REMINDER".equals(intent.getAction())||data==null)return;String boardId=intent.getStringExtra("boardId"),id=intent.getStringExtra("cardId");if(boardId!=null&&id!=null){JSONObject b=find(array(data,"boards"),boardId);if(b!=null)revealCard(b,id);}intent.setAction(null);}
@@ -388,7 +389,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     }
     private void restoreBackup(JSONObject backup){try{JSONObject previous=data;String previousTheme=themeMode();data=BoardTemplate.copy(backup.getJSONObject("data"));ReminderSubscriptions.prepare(this,data,true);suppressAutomationOnce=true;getPreferences(MODE_PRIVATE).edit().putString("themeMode",backup.optString("themeMode",backup.getBoolean("darkMode")?"dark":"light")).apply();if(save()){current="";tab="boards";recreate();}else{data=previous;getPreferences(MODE_PRIVATE).edit().putString("themeMode",previousTheme).apply();}}catch(JSONException e){error("Could not restore backup",e.getMessage());}}
     @Override public JSONObject cloudData(){return data;}
-    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused&&cloudSync!=null)cloudSync.apply();if(focused&&sharing!=null)sharing.apply();}
+    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused&&cloudSync!=null)cloudSync.apply();if(focused&&sharing!=null)sharing.apply();if(focused&&developerUiDirty&&"settings".equals(tab)){developerUiDirty=false;refreshKeepingScroll();}}
     @Override public void cloudStatus(){if(cloudStatusLabel!=null&&cloudStatusLabel.isAttachedToWindow())cloudStatusLabel.setText(cloudSummary());}
     private String cloudSummary(){com.google.firebase.auth.FirebaseUser user=cloudSync.auth.getCurrentUser();return (user==null?"Not signed in":user.getEmail())+"\n"+cloudSync.status()+(sharing==null?"":"\n"+sharing.status());}
     @Override public boolean cloudApply(JSONArray boards,boolean initial){
@@ -431,8 +432,9 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         else{
             com.google.firebase.auth.FirebaseUser account=cloudSync.auth.getCurrentUser();
             if(!account.isEmailVerified())button("Send email verification",()->account.sendEmailVerification().addOnCompleteListener(this,t->{if(t.isSuccessful())Toast.makeText(this,"Verification email sent. Open its link, then refresh your account here.",Toast.LENGTH_LONG).show();else error("Could not send verification",t.getException().getMessage());}));
-            button("Refresh account / collaboration",()->account.reload().addOnCompleteListener(this,t->{if(!t.isSuccessful()){error("Could not refresh account",t.getException().getMessage());return;}account.getIdToken(true).addOnCompleteListener(this,token->{sharing.refresh();show();});}));
+            button("Refresh account / collaboration",()->account.reload().addOnCompleteListener(this,t->{if(!t.isSuccessful()){error("Could not refresh account",t.getException().getMessage());return;}account.getIdToken(true).addOnCompleteListener(this,token->{sharing.refresh();developerAccess.refresh();show();});}));
             button("Board invitations",this::collaborationInvites);
+            if(developerAccess.invitationCount()>0)button("Developer invitations ("+developerAccess.invitationCount()+")",this::developerInvitations);
             button("Upload / merge local boards",()->confirmCloudLink(true));button("Use cloud boards on this device",()->confirmCloudLink(false));
             if(cloudSync.linked())button("Retry sync",()->cloudSync.retry());
             button("Sign out",()->{cloudSync.signOut();show();});
@@ -451,7 +453,26 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             com.google.android.gms.tasks.Task<com.google.firebase.auth.AuthResult> task=which==-3?cloudSync.auth.createUserWithEmailAndPassword(address,secret):cloudSync.auth.signInWithEmailAndPassword(address,secret);
             task.addOnCompleteListener(this,result->{dialog.getButton(-1).setEnabled(true);dialog.getButton(-3).setEnabled(true);if(result.isSuccessful()){dialog.dismiss();show();}else password.setError(result.getException()==null?"Sign-in failed":result.getException().getMessage());});});});dialog.show();
     }
+    @Override public void developerAccessChanged(){
+        if(!developerAccess.isDeveloper()){developerExpanded=false;if(developerInviteDialog!=null)developerInviteDialog.dismiss();}
+        developerUiDirty=true;if(hasWindowFocus()&&"settings".equals(tab)){developerUiDirty=false;refreshKeepingScroll();}
+    }
+    private void developerResult(String message){if(message!=null)error("Developer access",message);else{Toast.makeText(this,"Saved",Toast.LENGTH_SHORT).show();show();}}
+    private void developerInvitations(){
+        java.util.List<com.google.firebase.firestore.DocumentSnapshot> list=developerAccess.invitations();if(list.isEmpty())return;
+        String[] labels=new String[list.size()];java.util.Arrays.fill(labels,"Developer access invitation");
+        new AlertDialog.Builder(this).setTitle("Developer invitations").setItems(labels,(d,n)->new AlertDialog.Builder(this).setTitle("Accept developer access?").setMessage("This enables Developer settings and inviting other developers. It does not grant access to other users' boards or Firebase administration.").setNegativeButton("Decline",(x,w)->developerAccess.respond(list.get(n),false,this::developerResult)).setPositiveButton("Accept",(x,w)->developerAccess.respond(list.get(n),true,this::developerResult)).show()).setNegativeButton("Close",null).show();
+    }
+    private void inviteDeveloper(){
+        if(!developerAccess.isDeveloper())return;LinearLayout form=vertical();pad(form,20);EditText email=field(form,"Email","",false);email.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        form.addView(text("Creates an in-app invitation. The recipient must verify this email and open Settings → Cloud sync → Developer invitations. Only a Firestore administrator can remove developer access.",13,MUTED,false));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Invite developers").setView(form).setNegativeButton("Cancel",null).setPositiveButton("Invite",null).create();developerInviteDialog=dialog;
+        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{String address=email.getText().toString().trim();if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()){email.setError("Enter a valid email address");return;}dialog.getButton(-1).setEnabled(false);developerAccess.invite(address,message->{dialog.getButton(-1).setEnabled(true);if(message==null)dialog.dismiss();developerResult(message);});}));dialog.setOnDismissListener(d->{if(developerInviteDialog==dialog)developerInviteDialog=null;});dialog.show();
+    }
+    private void pendingDeveloperInvitations(){developerAccess.sent(list->{if(!developerAccess.isDeveloper())return;if(list.isEmpty()){Toast.makeText(this,"No pending invitations",Toast.LENGTH_SHORT).show();return;}String[] labels=new String[list.size()];for(int i=0;i<labels.length;i++)labels[i]=list.get(i).getString("email");new AlertDialog.Builder(this).setTitle("Your pending developer invitations").setItems(labels,(d,n)->new AlertDialog.Builder(this).setTitle("Revoke invitation?").setMessage(labels[n]).setNegativeButton("Cancel",null).setPositiveButton("Revoke",(x,w)->developerAccess.revoke(list.get(n),this::developerResult)).show()).setNegativeButton("Close",null).show();},message->error("Developer invitations",message));}
     private void settings(){
+        if(developerAccess!=null&&developerAccess.isDeveloper()){TextView toggle=action((developerExpanded?"▾":"▸")+"  Developer settings",()->{developerExpanded=!developerExpanded;show();});toggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);content.addView(toggle);if(developerExpanded){button("Invite developers",this::inviteDeveloper);button("Your pending developer invitations",this::pendingDeveloperInvitations);empty("Additional developer configuration will appear here in future updates. Developer access can only be removed through Firestore administration.");}}
+
         TextView cloudToggle=action((cloudExpanded?"▾":"▸")+"  Cloud sync",()->{cloudExpanded=!cloudExpanded;show();});cloudToggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);content.addView(cloudToggle);if(cloudExpanded)cloudView();
         section("Appearance");
         Spinner theme=new Spinner(this);theme.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Light Mode","Dark Mode","Follow Device"}));

@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, getDoc, getDocs, collection, serverTimestamp, updateDoc, runTransaction, writeBatch, query, where } = require('firebase/firestore');
+const { doc, setDoc, deleteDoc, getDoc, getDocs, collection, serverTimestamp, updateDoc, runTransaction, writeBatch, query, where } = require('firebase/firestore');
 (async () => {
   const test = await initializeTestEnvironment({projectId: 'demo-kanban-sync', firestore: {host: '127.0.0.1', port: 8085, rules: fs.readFileSync('firebase/firestore.rules', 'utf8')}});
   try {
@@ -75,6 +75,50 @@ const { doc, setDoc, getDoc, getDocs, collection, serverTimestamp, updateDoc, ru
     await assertSucceeds(getDoc(doc(bob,'sharedBoards/'+parent)));
     const bulk=writeBatch(bob);for(let i=0;i<25;i++)bulk.set(doc(bob,'sharedBoards/'+parent+'/records/bulk-'+i),sharedPayload());await assertSucceeds(bulk.commit());
     await assertFails(setDoc(doc(alice,'sharedBoards/too-deep'),metadata(parent,ancestors)));
+    const dev = test.authenticatedContext('dev-root',{email:'root@example.com',email_verified:true}).firestore();
+    const recruit = test.authenticatedContext('dev-recruit',{email:'recruit@example.com',email_verified:true}).firestore();
+    const unchecked = test.authenticatedContext('unchecked',{email:'recruit@example.com',email_verified:false}).firestore();
+    await test.withSecurityRulesDisabled(async context => {await setDoc(doc(context.firestore(),'developers/dev-root'),{enabled:true});});
+    const devInvite = () => ({email:'recruit@example.com',senderId:'dev-root',state:'pending',acceptedBy:'',createdAt:serverTimestamp()});
+    const membership = invitationId => ({enabled:true,email:'recruit@example.com',invitedBy:'dev-root',invitationId,createdAt:serverTimestamp()});
+    const acceptDeveloper = (db, invitationId) => {const batch=writeBatch(db);batch.set(doc(db,'developers/dev-recruit'),membership(invitationId));batch.update(doc(db,'developerInvites/'+invitationId),{state:'accepted',acceptedBy:'dev-recruit'});return batch.commit();};
+    await assertFails(setDoc(doc(alice,'developers/alice'),{enabled:true}));
+    await assertFails(setDoc(doc(alice,'developers/bob'),{enabled:true}));
+    await assertFails(setDoc(doc(alice,'developerInvites/forged'),devInvite()));
+    await assertSucceeds(getDoc(doc(alice,'developers/alice')));
+    await assertFails(getDoc(doc(alice,'developers/dev-root')));
+    await assertFails(getDocs(collection(alice,'developers')));
+    await assertSucceeds(getDocs(collection(dev,'developers')));
+    await assertSucceeds(setDoc(doc(dev,'developerInvites/developer-one'),devInvite()));
+    await assertSucceeds(getDocs(query(collection(dev,'developerInvites'),where('senderId','==','dev-root'))));
+    await assertSucceeds(getDocs(query(collection(recruit,'developerInvites'),where('email','==','recruit@example.com'))));
+    await assertFails(getDoc(doc(unchecked,'developerInvites/developer-one')));
+    await assertFails(getDoc(doc(alice,'developerInvites/developer-one')));
+    await assertFails(updateDoc(doc(recruit,'developerInvites/developer-one'),{senderId:'dev-recruit'}));
+    await assertFails(setDoc(doc(recruit,'developers/dev-recruit'),membership('developer-one')));
+    await assertFails(updateDoc(doc(recruit,'developerInvites/developer-one'),{state:'accepted',acceptedBy:'dev-recruit'}));
+    await assertFails(acceptDeveloper(unchecked,'developer-one'));
+    await assertFails(acceptDeveloper(alice,'developer-one'));
+    await assertSucceeds(acceptDeveloper(recruit,'developer-one'));
+    await assertSucceeds(setDoc(doc(recruit,'developerInvites/next-developer'),{...devInvite(),senderId:'dev-recruit',email:'next@example.com'}));
+    await assertFails(updateDoc(doc(recruit,'developers/dev-root'),{enabled:false}));
+    await assertFails(updateDoc(doc(dev,'developers/dev-recruit'),{enabled:false}));
+    await assertFails(updateDoc(doc(dev,'developers/dev-root'),{enabled:false}));
+    await assertFails(deleteDoc(doc(dev,'developers/dev-recruit')));
+    await assertFails(deleteDoc(doc(dev,'developers/dev-root')));
+    await assertFails(getDoc(doc(dev,'users/alice/records/one')));
+    await assertFails(getDoc(doc(dev,'sharedBoards/'+root)));
+    await assertSucceeds(setDoc(doc(dev,'developerInvites/revoke-me'),devInvite()));
+    await assertFails(updateDoc(doc(recruit,'developerInvites/revoke-me'),{state:'revoked'}));
+    await assertSucceeds(updateDoc(doc(dev,'developerInvites/revoke-me'),{state:'revoked'}));
+    await assertFails(acceptDeveloper(recruit,'revoke-me'));
+    await assertSucceeds(setDoc(doc(dev,'developerInvites/disabled-issuer'),{...devInvite(),email:'later@example.com'}));
+    await test.withSecurityRulesDisabled(async context => {await updateDoc(doc(context.firestore(),'developers/dev-root'),{enabled:false});});
+    const later=test.authenticatedContext('later',{email:'later@example.com',email_verified:true}).firestore();
+    const blocked=writeBatch(later);blocked.set(doc(later,'developers/later'),{...membership('disabled-issuer'),email:'later@example.com'});blocked.update(doc(later,'developerInvites/disabled-issuer'),{state:'accepted',acceptedBy:'later'});
+    await assertFails(blocked.commit());
+    await assertFails(setDoc(doc(dev,'developerInvites/disabled'),devInvite()));
+    console.log('Developer bootstrap isolation, verified atomic invitations, revocation and immutable membership passed.');
     console.log('Shared inheritance, nearest override, deny, privilege escalation and verified invitation acceptance passed.');
     console.log('Firestore owner isolation, unauthenticated denial and write validation passed.');
   } finally { await test.cleanup(); }

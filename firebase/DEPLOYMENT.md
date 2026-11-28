@@ -53,3 +53,7 @@ Run the Android release workflow manually on the feature branch or push the next
 - Live authentication/deployment must be verified after you complete the Google/GitHub setup; local tests cannot impersonate your service account.
 
 References: [Google GitHub authentication](https://github.com/google-github-actions/auth), [Firebase Rules API](https://firebase.google.com/docs/reference/rules/rest), [Rules Admin permissions](https://docs.cloud.google.com/iam/docs/roles-permissions/firebaserules), [IAM pricing](https://cloud.google.com/iam/pricing).
+
+## Developer settings
+
+See [Developer access](DEVELOPERS.md) for the first-account bootstrap and developer-only invitation workflow.
