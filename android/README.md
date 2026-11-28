@@ -143,3 +143,7 @@ Each board, column and work item has its own Firestore record. Different-item ed
 ## Board permissions and invitations
 
 Each board now has a collapsible **Board permissions** section. Enable collaboration on its top-level board tree, then invite an email address with Read or Write. Collaborators accept in **Settings → Cloud sync → Board invitations** after verifying their email. These are in-app invitations; no invitation email is sent. Owners can set per-user **Inherit / Read / Write / No access** on nested boards. The nearest explicit permission takes precedence; owner access cannot be downgraded. Shared board settings and hierarchy remain owner-managed. See [collaboration setup and limits](../firebase/README.md#board-collaboration-and-inherited-permissions). You must publish the updated Firestore rules, and every participant must install this app version or newer. Shared nesting currently supports eight levels.
+
+## Developer view-as
+
+Developer accounts can use **Settings → Developer settings → View as user** to temporarily operate on another account’s cloud boards and portable settings. The eye/email control at the top right ends viewing and restores the developer’s profile. This works on Firebase Spark with Anonymous authentication enabled; see [setup and session behavior](../firebase/DEVELOPERS.md#view-as-another-user-spark-plan). Changes affect real data with the selected account’s permissions. Backup folder grants and reminder alert subscriptions remain device-specific.

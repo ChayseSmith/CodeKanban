@@ -14,24 +14,27 @@ import java.util.*;
 final class CloudSync {
     interface Host {JSONObject cloudData();boolean cloudApply(JSONArray boards,boolean initial);void cloudStatus();}
     private static CloudSync instance;
+    private final FirebaseAuth.AuthStateListener authListener;
     static synchronized CloudSync get(Context context){if(instance==null)instance=new CloudSync(context.getApplicationContext());return instance;}
-    final FirebaseAuth auth=FirebaseAuth.getInstance();
-    private final FirebaseFirestore db=FirebaseFirestore.getInstance();private final Context context;private final SharedPreferences prefs;
+    final FirebaseAuth auth=ViewAs.auth();
+    private final FirebaseFirestore db=ViewAs.db();private final Context context;private final SharedPreferences prefs;
     private WeakReference<Host> host=new WeakReference<>(null);private ListenerRegistration listener;private CloudReplica replica;private String uid="",status="Not connected";private boolean writing,needsApply,linking,blocked;
-    private CloudSync(Context context){this.context=context;prefs=context.getSharedPreferences("cloud_sync",Context.MODE_PRIVATE);auth.addAuthStateListener(a->{stop();if(a.getCurrentUser()!=null&&a.getCurrentUser().getUid().equals(prefs.getString("linkedUid",""))&&host.get()!=null)start();else update("Sign in, then choose how to connect your boards.");});}
+    private CloudSync(Context context){this.context=context;prefs=context.getSharedPreferences(ViewAs.scope()+"cloud_sync",Context.MODE_PRIVATE);authListener=a->{stop();if(a.getCurrentUser()!=null&&ViewAs.uid(a.getCurrentUser()).equals(prefs.getString("linkedUid",""))&&host.get()!=null)start();else update("Sign in, then choose how to connect your boards.");};auth.addAuthStateListener(authListener);}
+    static void reset(){if(instance!=null){instance.host=new WeakReference<>(null);instance.auth.removeAuthStateListener(instance.authListener);instance.stop();}instance=null;}
+    boolean pending(){return writing||linking||replica!=null&&!replica.pending.isEmpty();}
     String status(){return status+(replica==null?"":" · "+replica.pending.size()+" pending changes");}
-    boolean linked(){return auth.getCurrentUser()!=null&&auth.getCurrentUser().getUid().equals(prefs.getString("linkedUid",""));}
+    boolean linked(){return auth.getCurrentUser()!=null&&ViewAs.uid(auth.getCurrentUser()).equals(prefs.getString("linkedUid",""));}
     boolean busy(){return linking;}
     void attach(Host next){host=new WeakReference<>(next);if(linked())start();}
     void detach(Host previous){if(host.get()==previous){host=new WeakReference<>(null);if(listener!=null){listener.remove();listener=null;}}}
     private void stop(){if(listener!=null)listener.remove();listener=null;replica=null;uid="";writing=false;needsApply=false;blocked=false;}
     private void update(String message){status=message;Host current=host.get();if(current!=null)current.cloudStatus();}
     private CollectionReference collection(String user){return db.collection("users").document(user).collection("records");}
-    private AtomicFile file(String user){return new AtomicFile(new File(context.getFilesDir(),"cloud-"+CloudRecords.id("user",user,"")+".json"));}
+    private AtomicFile file(String user){return new AtomicFile(new File(ViewAs.active()?context.getCacheDir():context.getFilesDir(),ViewAs.scope()+"cloud-"+CloudRecords.id("user",user,"")+".json"));}
     private void persist(CloudReplica state,String user)throws Exception{AtomicFile file=file(user);FileOutputStream out=file.startWrite();try{out.write(state.json().toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);}catch(Exception e){file.failWrite(out);throw e;}}
     private void start(){
         FirebaseUser user=auth.getCurrentUser();if(user==null||!linked())return;
-        try{if(replica==null||!uid.equals(user.getUid())){uid=user.getUid();try(InputStream in=file(uid).openRead();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] bytes=new byte[8192];int n;while((n=in.read(bytes))!=-1)out.write(bytes,0,n);replica=CloudReplica.read(new JSONObject(out.toString("UTF-8")));}}
+        try{if(replica==null||!uid.equals(ViewAs.uid(user))){uid=ViewAs.uid(user);try(InputStream in=file(uid).openRead();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] bytes=new byte[8192];int n;while((n=in.read(bytes))!=-1)out.write(bytes,0,n);replica=CloudReplica.read(new JSONObject(out.toString("UTF-8")));}}
             if(listener!=null)return;final String account=uid;final CloudReplica session=replica;
             // Capture edits made locally while signed out or while this screen was stopped.
             Host current=host.get();if(current!=null)localSaved(current.cloudData());if(blocked)return;
@@ -45,8 +48,8 @@ final class CloudSync {
     }
     private Map<String,String> read(QuerySnapshot snapshot)throws JSONException{Map<String,String> records=new TreeMap<>();for(DocumentSnapshot doc:snapshot.getDocuments()){Long schema=doc.getLong("schema");String json=doc.getString("json");if(schema==null||schema!=1||json==null)throw new JSONException("Unsupported cloud data format.");new JSONObject(json);records.put(doc.getId(),json);}return records;}
     void link(boolean upload){
-        FirebaseUser user=auth.getCurrentUser();Host current=host.get();if(user==null||current==null||linking)return;if(writing||replica!=null&&!replica.pending.isEmpty()){update("Finish syncing pending changes before reconnecting. Publish the rules and use Retry sync if uploads are blocked.");return;}final String account=user.getUid();linking=true;update("Connecting to cloud boards…");
-        collection(account).get(Source.SERVER).addOnCompleteListener(task->{linking=false;if(auth.getCurrentUser()==null||!account.equals(auth.getCurrentUser().getUid())||host.get()==null)return;
+        FirebaseUser user=auth.getCurrentUser();Host current=host.get();if(user==null||current==null||linking)return;if(writing||replica!=null&&!replica.pending.isEmpty()){update("Finish syncing pending changes before reconnecting. Publish the rules and use Retry sync if uploads are blocked.");return;}final String account=ViewAs.uid(user);linking=true;update("Connecting to cloud boards…");
+        collection(account).get(Source.SERVER).addOnCompleteListener(task->{linking=false;if(auth.getCurrentUser()==null||!account.equals(ViewAs.uid(auth.getCurrentUser()))||host.get()==null)return;
             if(!task.isSuccessful()){update("Could not connect: "+(task.getException()==null?"Unknown error":task.getException().getMessage())+". Publish the Firestore rules and try again.");return;}
             try{CloudReplica next=new CloudReplica();next.records.putAll(read(task.getResult()));Host target=host.get();Map<String,String> local=CloudRecords.encode(target.cloudData());
                 if(upload){Map<String,String> before=new TreeMap<>();for(String id:local.keySet())if(next.records.containsKey(id)&&!next.records.get(id).equals(CloudRecords.DELETED))before.put(id,next.records.get(id));next.lastLocal.putAll(before);next.local(local);}

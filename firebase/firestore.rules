@@ -1,15 +1,23 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signed() { return request.auth != null; }
-    function email() { return request.auth.token.get('email','').lower(); }
-    function verified() { return signed() && request.auth.token.get('email_verified',false) == true; }
+    function anonymous() { return request.auth.token.get('firebase',{}).get('sign_in_provider','') == 'anonymous'; }
+    function session() { return get(/databases/$(database)/documents/developerSessions/$(request.auth.uid)).data; }
+    function sessionValid() {
+      let grant = session();
+      return grant.expiresAt > request.time
+        && get(/databases/$(database)/documents/developers/$(grant.actorId)).data.get('enabled',false) == true;
+    }
+    function principal() { return anonymous() ? session().targetId : request.auth.uid; }
+    function signed() { return request.auth != null && (!anonymous() || sessionValid()); }
+    function email() { return anonymous() ? session().email : request.auth.token.get('email','').lower(); }
+    function verified() { return signed() && (anonymous() ? session().emailVerified : request.auth.token.get('email_verified',false)) == true; }
     function developer() {
-      return signed() && exists(/databases/$(database)/documents/developers/$(request.auth.uid))
-        && get(/databases/$(database)/documents/developers/$(request.auth.uid)).data.get('enabled',false) == true;
+      return signed() && exists(/databases/$(database)/documents/developers/$(principal()))
+        && get(/databases/$(database)/documents/developers/$(principal())).data.get('enabled',false) == true;
     }
     function board(id) { return get(/databases/$(database)/documents/sharedBoards/$(id)).data; }
-    function explicit(b) { return b.grants.get(request.auth.uid, 'inherit'); }
+    function explicit(b) { return b.grants.get(principal(), 'inherit'); }
     function ancestor(b, n) { return board(b.ancestors[n]); }
     function inherited(b) {
       let n = b.ancestors.size();
@@ -22,7 +30,7 @@ service cloud.firestore {
         : n > 5 && explicit(ancestor(b,n-6)) != 'inherit' ? explicit(ancestor(b,n-6))
         : n > 6 && explicit(ancestor(b,n-7)) != 'inherit' ? explicit(ancestor(b,n-7)) : 'none';
     }
-    function owns(b) { return signed() && b.ownerId == request.auth.uid; }
+    function owns(b) { return signed() && b.ownerId == principal(); }
     function reads(b) { return signed() && !b.deleted && (owns(b) || inherited(b) in ['read','write']); }
     function writes(b) { return signed() && !b.deleted && (owns(b) || inherited(b) == 'write'); }
     function shape(b) {
@@ -41,9 +49,9 @@ service cloud.firestore {
       return verified() && invitation.state == 'pending' && invitation.email == email()
         && invitation.boardId == id && invitation.ownerId == old.ownerId
         && next.diff(old).affectedKeys().hasOnly(['grants','emails','acceptedInvite','updatedAt'])
-        && next.grants.diff(old.grants).affectedKeys().hasOnly([request.auth.uid])
-        && next.emails.diff(old.emails).affectedKeys().hasOnly([request.auth.uid])
-        && next.grants[request.auth.uid] == invitation.role && next.emails[request.auth.uid] == email()
+        && next.grants.diff(old.grants).affectedKeys().hasOnly([principal()])
+        && next.emails.diff(old.emails).affectedKeys().hasOnly([principal()])
+        && next.grants[principal()] == invitation.role && next.emails[principal()] == email()
         && getAfter(/databases/$(database)/documents/boardInvites/$(next.acceptedInvite)).data.state == 'accepted';
     }
     match /sharedBoards/{boardId} {
@@ -77,33 +85,65 @@ service cloud.firestore {
       }
     }
     match /users/{userId}/sharedRoots/{boardId} {
-      allow read: if signed() && request.auth.uid == userId;
-      allow create, update: if signed() && (request.auth.uid == userId
+      allow read: if signed() && principal() == userId;
+      allow create, update: if signed() && (principal() == userId
         && reads(getAfter(/databases/$(database)/documents/sharedBoards/$(boardId)).data) || owns(getAfter(/databases/$(database)/documents/sharedBoards/$(boardId)).data))
         && request.resource.data.keys().hasOnly(['boardId','updatedAt']) && request.resource.data.updatedAt == request.time && request.resource.data.boardId == boardId;
-      allow delete: if signed() && request.auth.uid == userId;
+      allow delete: if signed() && principal() == userId;
     }
     match /boardInvites/{inviteId} {
       function recipient() { return verified() && resource.data.email == email(); }
-      allow read: if signed() && (resource.data.ownerId == request.auth.uid || recipient());
+      allow read: if signed() && (resource.data.ownerId == principal() || recipient());
       allow create: if signed() && request.resource.data.keys().hasOnly(['boardId','boardName','ownerId','email','role','state','acceptedBy','createdAt'])
-        && request.resource.data.ownerId == request.auth.uid && owns(board(request.resource.data.boardId))
+        && request.resource.data.ownerId == principal() && owns(board(request.resource.data.boardId))
         && request.resource.data.email is string && request.resource.data.email == request.resource.data.email.lower()
         && request.resource.data.role in ['read','write'] && request.resource.data.state == 'pending'
         && request.resource.data.acceptedBy == '' && request.resource.data.createdAt == request.time;
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','acceptedBy'])
+      allow update: if signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','acceptedBy'])
         && resource.data.state == 'pending'
-        && (resource.data.ownerId == request.auth.uid && request.resource.data.state == 'revoked'
+        && (resource.data.ownerId == principal() && request.resource.data.state == 'revoked'
           || recipient() && request.resource.data.state == 'declined'
           || recipient() && request.resource.data.state == 'accepted'
-            && request.resource.data.acceptedBy == request.auth.uid
-            && getAfter(/databases/$(database)/documents/sharedBoards/$(resource.data.boardId)).data.grants[request.auth.uid] == resource.data.role);
-      allow delete: if signed() && resource.data.ownerId == request.auth.uid;
+            && request.resource.data.acceptedBy == principal()
+            && getAfter(/databases/$(database)/documents/sharedBoards/$(resource.data.boardId)).data.grants[principal()] == resource.data.role);
+      allow delete: if signed() && resource.data.ownerId == principal();
+    }
+    // A separate anonymous Auth UID identifies each device's temporary session.
+    // Only a real signed-in developer can grant it; it never changes the actor's identity.
+    match /developerSessions/{sessionId} {
+      allow get: if request.auth != null && (request.auth.uid == sessionId || resource.data.actorId == request.auth.uid);
+      allow create: if request.auth != null && !anonymous() && developer()
+        && request.resource.data.keys().hasOnly(['actorId','targetId','email','emailVerified','createdAt','expiresAt'])
+        && request.resource.data.actorId == request.auth.uid && sessionId != request.auth.uid
+        && request.resource.data.targetId is string
+        && request.resource.data.email == get(/databases/$(database)/documents/userDirectory/$(request.resource.data.targetId)).data.email
+        && request.resource.data.emailVerified == get(/databases/$(database)/documents/userDirectory/$(request.resource.data.targetId)).data.emailVerified
+        && request.resource.data.createdAt == request.time && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(1,'h');
+      allow update: if false;
+      allow delete: if request.auth != null && (resource.data.actorId == request.auth.uid || request.auth.uid == sessionId);
+    }
+    match /userDirectory/{userId} {
+      allow read: if signed() && (principal() == userId || developer());
+      allow create, update: if request.auth != null && !anonymous() && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['email','emailVerified','updatedAt'])
+        && request.resource.data.email == email()
+        && request.resource.data.emailVerified == request.auth.token.get('email_verified',false)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+    match /users/{userId}/settings/{settingId} {
+      allow read: if signed() && principal() == userId;
+      allow create, update: if signed() && principal() == userId && settingId == 'app'
+        && request.resource.data.keys().hasOnly(['json','updatedAt'])
+        && request.resource.data.json is string && request.resource.data.json.size() < 500000
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
     }
     match /developers/{userId} {
       function validAcceptance() {
         let invitation = get(/databases/$(database)/documents/developerInvites/$(request.resource.data.invitationId)).data;
-        return verified() && request.auth.uid == userId
+        return verified() && principal() == userId
           && request.resource.data.keys().hasOnly(['enabled','email','invitedBy','invitationId','createdAt'])
           && request.resource.data.enabled == true && request.resource.data.email == email()
           && request.resource.data.createdAt == request.time
@@ -113,7 +153,7 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/developerInvites/$(request.resource.data.invitationId)).data.state == 'accepted'
           && getAfter(/databases/$(database)/documents/developerInvites/$(request.resource.data.invitationId)).data.acceptedBy == userId;
       }
-      allow get: if signed() && (request.auth.uid == userId || developer());
+      allow get: if signed() && (principal() == userId || developer());
       allow list: if developer();
       allow create: if signed() && validAcceptance();
       // Membership is immutable from every app client, including other developers.
@@ -122,27 +162,27 @@ service cloud.firestore {
     }
     match /developerInvites/{inviteId} {
       function addressed() { return verified() && resource.data.email == email(); }
-      allow read: if signed() && (addressed() || developer() && resource.data.senderId == request.auth.uid);
+      allow read: if signed() && (addressed() || developer() && resource.data.senderId == principal());
       allow create: if developer()
         && request.resource.data.keys().hasOnly(['email','senderId','state','acceptedBy','createdAt'])
-        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.senderId == principal()
         && request.resource.data.email is string && request.resource.data.email == request.resource.data.email.lower()
         && request.resource.data.email.size() > 3 && request.resource.data.email.size() <= 254
         && request.resource.data.state == 'pending' && request.resource.data.acceptedBy == ''
         && request.resource.data.createdAt == request.time;
       allow update: if signed() && resource.data.state == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','acceptedBy'])
-        && (developer() && resource.data.senderId == request.auth.uid && request.resource.data.state == 'revoked'
+        && (developer() && resource.data.senderId == principal() && request.resource.data.state == 'revoked'
           || addressed() && request.resource.data.state == 'declined'
-          || addressed() && request.resource.data.state == 'accepted' && request.resource.data.acceptedBy == request.auth.uid
-            && getAfter(/databases/$(database)/documents/developers/$(request.auth.uid)).data.enabled == true
-            && getAfter(/databases/$(database)/documents/developers/$(request.auth.uid)).data.invitationId == inviteId
-            && getAfter(/databases/$(database)/documents/developers/$(request.auth.uid)).data.invitedBy == resource.data.senderId);
+          || addressed() && request.resource.data.state == 'accepted' && request.resource.data.acceptedBy == principal()
+            && getAfter(/databases/$(database)/documents/developers/$(principal())).data.enabled == true
+            && getAfter(/databases/$(database)/documents/developers/$(principal())).data.invitationId == inviteId
+            && getAfter(/databases/$(database)/documents/developers/$(principal())).data.invitedBy == resource.data.senderId);
       allow delete: if false;
     }
     match /users/{userId}/records/{recordId} {
       function owner() {
-        return request.auth != null && request.auth.uid == userId;
+        return signed() && principal() == userId;
       }
       allow read, delete: if owner();
       allow create, update: if owner()

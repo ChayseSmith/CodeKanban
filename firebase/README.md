@@ -58,3 +58,7 @@ Emulator tests cover inheritance, explicit Read/Write/No access overrides, email
 ## Automated rules deployment
 
 The release workflow supports optional keyless Firestore rules deployment before publishing APKs. Complete the one-time [Google/GitHub setup](DEPLOYMENT.md) to enable it. Until configured, manual rules publishing remains necessary.
+
+## Account settings and developer viewing
+
+Portable account settings now synchronize in `users/{uid}/settings/app`. See [Developer access](DEVELOPERS.md#view-as-another-user-spark-plan) for Spark-compatible view-as setup, the Anonymous authentication provider requirement, and device-specific limitations. The existing release workflow deploys the updated rules automatically.
