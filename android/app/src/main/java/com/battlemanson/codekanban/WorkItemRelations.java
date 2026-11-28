@@ -28,6 +28,14 @@ final class WorkItemRelations {
         Entry child=find(board,cardId);if(child==null||!canParent(board,cardId,parentId))throw new JSONException("This parent would create a cycle or is unavailable.");
         if(parentId==null||parentId.isEmpty())child.card.remove("parentId");else child.card.put("parentId",parentId);
     }
+    /** Reverse one parent edge; the promoted child takes the parent's former place. */
+    static void transpose(JSONObject board,String childId) throws JSONException {
+        Entry child=find(board,childId);if(child==null)throw new JSONException("Work item not found.");String parentId=child.card.optString("parentId");Entry parent=find(board,parentId);
+        if(parentId.isEmpty()||parent==null)throw new JSONException("Choose a work item with an available parent.");
+        if(!canParent(board,childId,parentId))throw new JSONException("Parent links contain a cycle or an unavailable ancestor.");
+        String grandparent=parent.card.optString("parentId");if(grandparent.isEmpty())child.card.remove("parentId");else child.card.put("parentId",grandparent);
+        parent.card.put("parentId",childId);
+    }
     static void taskToCard(JSONObject board,String cardId,String taskId) throws JSONException {
         Entry owner=find(board,cardId);if(owner==null)throw new JSONException("Work item not found.");JSONArray tasks=owner.card.getJSONArray("tasks");int index=-1;JSONObject task=null;
         for(int i=0;i<tasks.length();i++)if(taskId.equals(tasks.getJSONObject(i).optString("id"))){if(index!=-1)throw new JSONException("Duplicate task IDs.");index=i;task=tasks.getJSONObject(i);}

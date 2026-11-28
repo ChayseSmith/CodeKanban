@@ -259,7 +259,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         TextView toggle=text((initiallyOpen?"▾  ":"▸  ")+"Children ("+children.size()+")",14,ACCENT,true);toggle.setPadding(0,dp(10),0,dp(6));cardView.addView(toggle);
         LinearLayout content=vertical();content.setVisibility(initiallyOpen?View.VISIBLE:View.GONE);cardView.addView(content);
         JSONArray columns=array(board,"columns");for(WorkItemRelations.Entry child:children){
-            TextView link=text(child.card.optString("title"),14,INK,true);link.setPadding(dp(4),dp(5),0,dp(3));link.setOnClickListener(v->revealCard(board,child.card.optString("id")));content.addView(link);
+            TextView link=text(child.card.optString("title"),14,INK,true);link.setPadding(dp(4),dp(5),0,dp(3));link.setOnClickListener(v->revealCard(board,child.card.optString("id")));link.setOnLongClickListener(v->{v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);cardMenu(board,child.column,child.card);return true;});content.addView(link);
             int index=0;for(int i=0;i<columns.length();i++)if(at(columns,i)==child.column){index=i;break;}int progress=WorkItemRelations.columnProgress(index,columns.length());
             ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(100);bar.setProgress(progress);bar.setProgressTintList(ColorStateList.valueOf(parseColor(child.column.optString("color"))));bar.setContentDescription("Column "+(index+1)+" of "+columns.length()+": "+child.column.optString("name"));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(6));p.bottomMargin=dp(8);content.addView(bar,p);
         }
@@ -276,7 +276,8 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         new AlertDialog.Builder(this).setTitle(task.optString("title")).setItems(new String[]{"Convert to work item","Delete task"},(d,n)->{if(n==0)convert.run();else delete.run();}).show();
     }
     private void cardMenu(JSONObject b,JSONObject c,JSONObject card){if(sharing!=null&&!sharing.writable(b.optString("id"))){editCard(b,c,card);return;}
-        new AlertDialog.Builder(this).setTitle(card.optString("title")).setItems(new String[]{"Edit", "Move to column", "Move to board", "Set or clear parent", "Convert task to work item", "Convert work item to task", "Manage buttons", "Delete"},(dialog,choice)->{
+        boolean child=!card.optString("parentId").isEmpty();ArrayList<String> actions=new ArrayList<>(Arrays.asList("Edit","Move to column","Move to board","Set or clear parent","Convert task to work item","Convert work item to task","Manage buttons"));if(child)actions.add("Transpose");actions.add("Delete");
+        new AlertDialog.Builder(this).setTitle(card.optString("title")).setItems(actions.toArray(new String[0]),(dialog,choice)->{
             if(choice==0)editCard(b,c,card);
             else if(choice==1)moveCard(b,c,card);
             else if(choice==2)chooseBoard(b,card);
@@ -284,6 +285,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             else if(choice==4)chooseTaskToConvert(b,card);
             else if(choice==5)convertToTask(b,card);
             else if(choice==6)manageButtons(b.optString("id"),"item",card.optString("id"));
+            else if(child&&choice==7)mutateBoard(b,draft->WorkItemRelations.transpose(draft,card.optString("id")));
             else new AlertDialog.Builder(this).setTitle("Delete work item?").setMessage("This permanently deletes the item and removes its children's parent links.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->mutateBoard(b, draft->{WorkItemRelations.Entry entry=WorkItemRelations.find(draft,card.optString("id"));if(entry==null)throw new JSONException("Work item not found.");if(WorkItemRelations.hasArchivedChild(draft,card.optString("id")))throw new JSONException("This item has archived children; deleting it is not supported yet.");for(WorkItemRelations.Entry item:WorkItemRelations.entries(draft))if(card.optString("id").equals(item.card.optString("parentId")))item.card.remove("parentId");WorkItemRelations.remove(entry.column,entry.card);})).show();
         }).show();
     }
