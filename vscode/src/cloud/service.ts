@@ -114,6 +114,9 @@ export class CloudService implements vscode.Disposable {
   uid() {
     return this.account;
   }
+  ownsUri(uri: vscode.Uri) {
+    return !!this.account && uri.authority.toLowerCase() === this.account.toLowerCase();
+  }
   pending() {
     return (
       Object.keys(this.privateReplica.pending).length +
@@ -131,7 +134,7 @@ export class CloudService implements vscode.Disposable {
       connected: this.connected,
       pending: this.pending(),
       cloud,
-      readonly: cloud ? uri!.authority !== this.account || !this.writable(this.key(uri!)) : !!(uri && this.mapped(uri)),
+      readonly: cloud ? !this.ownsUri(uri!) || !this.writable(this.key(uri!)) : !!(uri && this.mapped(uri)),
       canMigrate: uri?.scheme === 'file' && !this.mapped(uri),
     };
   }
@@ -372,7 +375,7 @@ export class CloudService implements vscode.Disposable {
     return result;
   }
   key(uri: vscode.Uri) {
-    if (uri.authority !== this.account)
+    if (!this.ownsUri(uri))
       throw vscode.FileSystemError.NoPermissions('Sign in to the account that owns this cloud workspace.');
     return decodeURIComponent(
       uri.path
@@ -410,7 +413,7 @@ export class CloudService implements vscode.Disposable {
   }
   canConfigure(uri: vscode.Uri) {
     if (uri.scheme !== 'kanban-cloud') return !this.mapped(uri);
-    if (uri.authority !== this.account) return false;
+    if (!this.ownsUri(uri)) return false;
     const key = this.key(uri);
     return (
       this.writable(key) && (!key.startsWith('shared:') || role(this.account, key.slice(7), this.metadata) === 'owner')

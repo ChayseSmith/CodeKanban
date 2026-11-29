@@ -33,7 +33,7 @@ export class CloudFileSystem implements vscode.FileSystemProvider, vscode.Dispos
     });
   }
   private validate(uri: vscode.Uri) {
-    if (uri.authority !== this.service.uid())
+    if (!this.service.ownsUri(uri))
       throw vscode.FileSystemError.NoPermissions('Sign in to this cloud account first.');
   }
   watch() {
