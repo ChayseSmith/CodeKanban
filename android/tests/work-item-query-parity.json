@@ -1,0 +1,2791 @@
+{
+  "now": 1795867200000,
+  "rows": [
+    {
+      "board": "Team",
+      "column": "Doing",
+      "card": {
+        "id": "a",
+        "title": "Alpha 2",
+        "description": "API shipping",
+        "labels": [
+          {
+            "title": "urgent"
+          },
+          {
+            "title": "api"
+          }
+        ],
+        "checkboxes": [
+          {
+            "title": "Ship docs"
+          }
+        ],
+        "comments": [
+          {
+            "comment": "Customer notes"
+          }
+        ],
+        "storyPoints": 2,
+        "priority": 2,
+        "userPreference": 5,
+        "difficultyEstimation": 3,
+        "adoWorkItem": 42,
+        "smItem": "SM-2",
+        "deadline": "2025-01-01T12:00:00Z",
+        "parentId": "root",
+        "recurring": true,
+        "iteration": 3
+      }
+    },
+    {
+      "board": "Team",
+      "column": "To Do",
+      "card": {
+        "id": "b",
+        "title": "alpha 10",
+        "description": "API design",
+        "labels": [],
+        "checkboxes": [],
+        "comments": [],
+        "storyPoints": 10,
+        "priority": 10,
+        "userPreference": 0,
+        "difficultyEstimation": 1,
+        "adoWorkItem": 7,
+        "smItem": "SM-10",
+        "deadline": "invalid",
+        "dueDate": "2027-01-01T12:00:00Z"
+      }
+    },
+    {
+      "board": "Other",
+      "column": "Done",
+      "card": {
+        "id": "c",
+        "title": "Beta",
+        "description": "OPS production",
+        "labels": [
+          {
+            "title": "urgent"
+          }
+        ],
+        "checkboxes": [
+          {
+            "title": "Prepare release"
+          }
+        ],
+        "comments": [
+          {
+            "comment": "Needs review"
+          }
+        ],
+        "storyPoints": 1,
+        "priority": 1
+      }
+    },
+    {
+      "board": "Other",
+      "column": "Backlog",
+      "card": {
+        "id": "d",
+        "title": "Zeta",
+        "description": "",
+        "labels": [],
+        "checkboxes": [],
+        "comments": [],
+        "recurring": true,
+        "deadline": "2024-06-15T00:00:00Z"
+      }
+    },
+    {
+      "board": "Team",
+      "column": "Doing",
+      "card": {
+        "id": "e",
+        "title": "Alpha 2",
+        "description": "API shipping",
+        "labels": [
+          {
+            "title": "api"
+          }
+        ],
+        "checkboxes": [],
+        "comments": [],
+        "storyPoints": 0,
+        "priority": 2,
+        "adoWorkItem": 0,
+        "dueDate": "2025-01-01T12:00:00Z"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "search ",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "search API TEAM",
+      "query": {
+        "search": "API TEAM",
+        "rules": [],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "e"
+      ]
+    },
+    {
+      "name": "search   api  shipping  ",
+      "query": {
+        "search": "  api  shipping  ",
+        "rules": [],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "e"
+      ]
+    },
+    {
+      "name": "search urgent customer",
+      "query": {
+        "search": "urgent customer",
+        "rules": [],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "search yes doing",
+      "query": {
+        "search": "yes doing",
+        "rules": [],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "search 0",
+      "query": {
+        "search": "0",
+        "rules": [],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "search nonexistent",
+      "query": {
+        "search": "nonexistent",
+        "rules": [],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "search 2025-01-01",
+      "query": {
+        "search": "2025-01-01",
+        "rules": [],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "e"
+      ]
+    },
+    {
+      "name": "search Ship docs",
+      "query": {
+        "search": "Ship docs",
+        "rules": [],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "title contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "title",
+            "operator": "contains",
+            "value": "alpha"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "e"
+      ]
+    },
+    {
+      "name": "title eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "title",
+            "operator": "eq",
+            "value": "alpha"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "title gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "title",
+            "operator": "gte",
+            "value": "alpha"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "title lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "title",
+            "operator": "lte",
+            "value": "alpha"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "title empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "title",
+            "operator": "empty",
+            "value": "alpha"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "title filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "title",
+            "operator": "filled",
+            "value": "alpha"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "title sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "title",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "e",
+        "b",
+        "c",
+        "d"
+      ]
+    },
+    {
+      "name": "title sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "title",
+        "direction": "desc"
+      },
+      "expected": [
+        "d",
+        "c",
+        "b",
+        "a",
+        "e"
+      ]
+    },
+    {
+      "name": "description contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "description",
+            "operator": "contains",
+            "value": "API"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "e"
+      ]
+    },
+    {
+      "name": "description eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "description",
+            "operator": "eq",
+            "value": "API"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "description gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "description",
+            "operator": "gte",
+            "value": "API"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "e"
+      ]
+    },
+    {
+      "name": "description lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "description",
+            "operator": "lte",
+            "value": "API"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "description empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "description",
+            "operator": "empty",
+            "value": "API"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "d"
+      ]
+    },
+    {
+      "name": "description filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "description",
+            "operator": "filled",
+            "value": "API"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "e"
+      ]
+    },
+    {
+      "name": "description sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "description",
+        "direction": "asc"
+      },
+      "expected": [
+        "b",
+        "a",
+        "e",
+        "c",
+        "d"
+      ]
+    },
+    {
+      "name": "description sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "description",
+        "direction": "desc"
+      },
+      "expected": [
+        "c",
+        "a",
+        "e",
+        "b",
+        "d"
+      ]
+    },
+    {
+      "name": "storyPoints contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "storyPoints",
+            "operator": "contains",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "storyPoints eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "storyPoints",
+            "operator": "eq",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "storyPoints gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "storyPoints",
+            "operator": "gte",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "storyPoints lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "storyPoints",
+            "operator": "lte",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "c",
+        "e"
+      ]
+    },
+    {
+      "name": "storyPoints empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "storyPoints",
+            "operator": "empty",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "d"
+      ]
+    },
+    {
+      "name": "storyPoints filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "storyPoints",
+            "operator": "filled",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "e"
+      ]
+    },
+    {
+      "name": "storyPoints sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "storyPoints",
+        "direction": "asc"
+      },
+      "expected": [
+        "e",
+        "c",
+        "a",
+        "b",
+        "d"
+      ]
+    },
+    {
+      "name": "storyPoints sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "storyPoints",
+        "direction": "desc"
+      },
+      "expected": [
+        "b",
+        "a",
+        "c",
+        "e",
+        "d"
+      ]
+    },
+    {
+      "name": "priority contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "priority",
+            "operator": "contains",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "e"
+      ]
+    },
+    {
+      "name": "priority eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "priority",
+            "operator": "eq",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "e"
+      ]
+    },
+    {
+      "name": "priority gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "priority",
+            "operator": "gte",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "e"
+      ]
+    },
+    {
+      "name": "priority lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "priority",
+            "operator": "lte",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "c",
+        "e"
+      ]
+    },
+    {
+      "name": "priority empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "priority",
+            "operator": "empty",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "d"
+      ]
+    },
+    {
+      "name": "priority filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "priority",
+            "operator": "filled",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "e"
+      ]
+    },
+    {
+      "name": "priority sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "priority",
+        "direction": "asc"
+      },
+      "expected": [
+        "c",
+        "a",
+        "e",
+        "b",
+        "d"
+      ]
+    },
+    {
+      "name": "priority sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "priority",
+        "direction": "desc"
+      },
+      "expected": [
+        "b",
+        "a",
+        "e",
+        "c",
+        "d"
+      ]
+    },
+    {
+      "name": "userPreference contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "userPreference",
+            "operator": "contains",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "userPreference eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "userPreference",
+            "operator": "eq",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "userPreference gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "userPreference",
+            "operator": "gte",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "userPreference lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "userPreference",
+            "operator": "lte",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "userPreference empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "userPreference",
+            "operator": "empty",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "userPreference filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "userPreference",
+            "operator": "filled",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "userPreference sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "userPreference",
+        "direction": "asc"
+      },
+      "expected": [
+        "b",
+        "c",
+        "d",
+        "e",
+        "a"
+      ]
+    },
+    {
+      "name": "userPreference sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "userPreference",
+        "direction": "desc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "difficultyEstimation contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "difficultyEstimation",
+            "operator": "contains",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "difficultyEstimation eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "difficultyEstimation",
+            "operator": "eq",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "difficultyEstimation gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "difficultyEstimation",
+            "operator": "gte",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "difficultyEstimation lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "difficultyEstimation",
+            "operator": "lte",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "b"
+      ]
+    },
+    {
+      "name": "difficultyEstimation empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "difficultyEstimation",
+            "operator": "empty",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "difficultyEstimation filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "difficultyEstimation",
+            "operator": "filled",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "difficultyEstimation sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "difficultyEstimation",
+        "direction": "asc"
+      },
+      "expected": [
+        "b",
+        "a",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "difficultyEstimation sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "difficultyEstimation",
+        "direction": "desc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "adoWorkItem contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "adoWorkItem",
+            "operator": "contains",
+            "value": "7"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "b"
+      ]
+    },
+    {
+      "name": "adoWorkItem eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "adoWorkItem",
+            "operator": "eq",
+            "value": "7"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "b"
+      ]
+    },
+    {
+      "name": "adoWorkItem gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "adoWorkItem",
+            "operator": "gte",
+            "value": "7"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "adoWorkItem lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "adoWorkItem",
+            "operator": "lte",
+            "value": "7"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "b",
+        "e"
+      ]
+    },
+    {
+      "name": "adoWorkItem empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "adoWorkItem",
+            "operator": "empty",
+            "value": "7"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "c",
+        "d"
+      ]
+    },
+    {
+      "name": "adoWorkItem filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "adoWorkItem",
+            "operator": "filled",
+            "value": "7"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "e"
+      ]
+    },
+    {
+      "name": "adoWorkItem sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "adoWorkItem",
+        "direction": "asc"
+      },
+      "expected": [
+        "e",
+        "b",
+        "a",
+        "c",
+        "d"
+      ]
+    },
+    {
+      "name": "adoWorkItem sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "adoWorkItem",
+        "direction": "desc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "e",
+        "c",
+        "d"
+      ]
+    },
+    {
+      "name": "smItem contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "smItem",
+            "operator": "contains",
+            "value": "SM-2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "smItem eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "smItem",
+            "operator": "eq",
+            "value": "SM-2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "smItem gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "smItem",
+            "operator": "gte",
+            "value": "SM-2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "smItem lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "smItem",
+            "operator": "lte",
+            "value": "SM-2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "smItem empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "smItem",
+            "operator": "empty",
+            "value": "SM-2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "smItem filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "smItem",
+            "operator": "filled",
+            "value": "SM-2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "smItem sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "smItem",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "smItem sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "smItem",
+        "direction": "desc"
+      },
+      "expected": [
+        "b",
+        "a",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "labels contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "labels",
+            "operator": "contains",
+            "value": "urgent"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "c"
+      ]
+    },
+    {
+      "name": "labels eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "labels",
+            "operator": "eq",
+            "value": "urgent"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "c"
+      ]
+    },
+    {
+      "name": "labels gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "labels",
+            "operator": "gte",
+            "value": "urgent"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "c"
+      ]
+    },
+    {
+      "name": "labels lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "labels",
+            "operator": "lte",
+            "value": "urgent"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "c",
+        "e"
+      ]
+    },
+    {
+      "name": "labels empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "labels",
+            "operator": "empty",
+            "value": "urgent"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "b",
+        "d"
+      ]
+    },
+    {
+      "name": "labels filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "labels",
+            "operator": "filled",
+            "value": "urgent"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "c",
+        "e"
+      ]
+    },
+    {
+      "name": "labels sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "labels",
+        "direction": "asc"
+      },
+      "expected": [
+        "e",
+        "c",
+        "a",
+        "b",
+        "d"
+      ]
+    },
+    {
+      "name": "labels sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "labels",
+        "direction": "desc"
+      },
+      "expected": [
+        "a",
+        "c",
+        "e",
+        "b",
+        "d"
+      ]
+    },
+    {
+      "name": "dueDate contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "dueDate",
+            "operator": "contains",
+            "value": "2025-01-01T12:00:00Z"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "dueDate eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "dueDate",
+            "operator": "eq",
+            "value": "2025-01-01T12:00:00Z"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "e"
+      ]
+    },
+    {
+      "name": "dueDate gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "dueDate",
+            "operator": "gte",
+            "value": "2025-01-01T12:00:00Z"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "e"
+      ]
+    },
+    {
+      "name": "dueDate lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "dueDate",
+            "operator": "lte",
+            "value": "2025-01-01T12:00:00Z"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "dueDate empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "dueDate",
+            "operator": "empty",
+            "value": "2025-01-01T12:00:00Z"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "c"
+      ]
+    },
+    {
+      "name": "dueDate filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "dueDate",
+            "operator": "filled",
+            "value": "2025-01-01T12:00:00Z"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "dueDate overdue",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "dueDate",
+            "operator": "overdue",
+            "value": "2025-01-01T12:00:00Z"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "dueDate sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "dueDate",
+        "direction": "asc"
+      },
+      "expected": [
+        "d",
+        "a",
+        "e",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "name": "dueDate sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "dueDate",
+        "direction": "desc"
+      },
+      "expected": [
+        "b",
+        "a",
+        "e",
+        "d",
+        "c"
+      ]
+    },
+    {
+      "name": "recurring contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "recurring",
+            "operator": "contains",
+            "value": "Yes"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "d"
+      ]
+    },
+    {
+      "name": "recurring eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "recurring",
+            "operator": "eq",
+            "value": "Yes"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "d"
+      ]
+    },
+    {
+      "name": "recurring gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "recurring",
+            "operator": "gte",
+            "value": "Yes"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "d"
+      ]
+    },
+    {
+      "name": "recurring lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "recurring",
+            "operator": "lte",
+            "value": "Yes"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "recurring empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "recurring",
+            "operator": "empty",
+            "value": "Yes"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "recurring filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "recurring",
+            "operator": "filled",
+            "value": "Yes"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "recurring sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "recurring",
+        "direction": "asc"
+      },
+      "expected": [
+        "b",
+        "c",
+        "e",
+        "a",
+        "d"
+      ]
+    },
+    {
+      "name": "recurring sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "recurring",
+        "direction": "desc"
+      },
+      "expected": [
+        "a",
+        "d",
+        "b",
+        "c",
+        "e"
+      ]
+    },
+    {
+      "name": "iteration contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "iteration",
+            "operator": "contains",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "iteration eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "iteration",
+            "operator": "eq",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "iteration gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "iteration",
+            "operator": "gte",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "iteration lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "iteration",
+            "operator": "lte",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "d"
+      ]
+    },
+    {
+      "name": "iteration empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "iteration",
+            "operator": "empty",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "b",
+        "c",
+        "e"
+      ]
+    },
+    {
+      "name": "iteration filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "iteration",
+            "operator": "filled",
+            "value": "2"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "d"
+      ]
+    },
+    {
+      "name": "iteration sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "iteration",
+        "direction": "asc"
+      },
+      "expected": [
+        "d",
+        "a",
+        "b",
+        "c",
+        "e"
+      ]
+    },
+    {
+      "name": "iteration sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "iteration",
+        "direction": "desc"
+      },
+      "expected": [
+        "a",
+        "d",
+        "b",
+        "c",
+        "e"
+      ]
+    },
+    {
+      "name": "tasks contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "tasks",
+            "operator": "contains",
+            "value": "Ship"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "tasks eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "tasks",
+            "operator": "eq",
+            "value": "Ship"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "tasks gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "tasks",
+            "operator": "gte",
+            "value": "Ship"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "tasks lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "tasks",
+            "operator": "lte",
+            "value": "Ship"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "c"
+      ]
+    },
+    {
+      "name": "tasks empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "tasks",
+            "operator": "empty",
+            "value": "Ship"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "b",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "tasks filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "tasks",
+            "operator": "filled",
+            "value": "Ship"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "c"
+      ]
+    },
+    {
+      "name": "tasks sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "tasks",
+        "direction": "asc"
+      },
+      "expected": [
+        "c",
+        "a",
+        "b",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "tasks sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "tasks",
+        "direction": "desc"
+      },
+      "expected": [
+        "a",
+        "c",
+        "b",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "comments contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "comments",
+            "operator": "contains",
+            "value": "review"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "c"
+      ]
+    },
+    {
+      "name": "comments eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "comments",
+            "operator": "eq",
+            "value": "review"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "comments gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "comments",
+            "operator": "gte",
+            "value": "review"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "comments lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "comments",
+            "operator": "lte",
+            "value": "review"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "c"
+      ]
+    },
+    {
+      "name": "comments empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "comments",
+            "operator": "empty",
+            "value": "review"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "b",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "comments filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "comments",
+            "operator": "filled",
+            "value": "review"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "c"
+      ]
+    },
+    {
+      "name": "comments sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "comments",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "c",
+        "b",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "comments sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "comments",
+        "direction": "desc"
+      },
+      "expected": [
+        "c",
+        "a",
+        "b",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "parentId contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "parentId",
+            "operator": "contains",
+            "value": "root"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "parentId eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "parentId",
+            "operator": "eq",
+            "value": "root"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "parentId gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "parentId",
+            "operator": "gte",
+            "value": "root"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "parentId lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "parentId",
+            "operator": "lte",
+            "value": "root"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "parentId empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "parentId",
+            "operator": "empty",
+            "value": "root"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "parentId filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "parentId",
+            "operator": "filled",
+            "value": "root"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "name": "parentId sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "parentId",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "parentId sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "parentId",
+        "direction": "desc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "board contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "board",
+            "operator": "contains",
+            "value": "Team"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "e"
+      ]
+    },
+    {
+      "name": "board eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "board",
+            "operator": "eq",
+            "value": "Team"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "e"
+      ]
+    },
+    {
+      "name": "board gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "board",
+            "operator": "gte",
+            "value": "Team"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "e"
+      ]
+    },
+    {
+      "name": "board lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "board",
+            "operator": "lte",
+            "value": "Team"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "board empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "board",
+            "operator": "empty",
+            "value": "Team"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "board filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "board",
+            "operator": "filled",
+            "value": "Team"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "board sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "board",
+        "direction": "asc"
+      },
+      "expected": [
+        "c",
+        "d",
+        "a",
+        "b",
+        "e"
+      ]
+    },
+    {
+      "name": "board sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "board",
+        "direction": "desc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "e",
+        "c",
+        "d"
+      ]
+    },
+    {
+      "name": "column contains",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "column",
+            "operator": "contains",
+            "value": "Doing"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "e"
+      ]
+    },
+    {
+      "name": "column eq",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "column",
+            "operator": "eq",
+            "value": "Doing"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "e"
+      ]
+    },
+    {
+      "name": "column gte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "column",
+            "operator": "gte",
+            "value": "Doing"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "e"
+      ]
+    },
+    {
+      "name": "column lte",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "column",
+            "operator": "lte",
+            "value": "Doing"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "column empty",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "column",
+            "operator": "empty",
+            "value": "Doing"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "column filled",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "column",
+            "operator": "filled",
+            "value": "Doing"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    {
+      "name": "column sort asc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "column",
+        "direction": "asc"
+      },
+      "expected": [
+        "d",
+        "a",
+        "e",
+        "c",
+        "b"
+      ]
+    },
+    {
+      "name": "column sort desc",
+      "query": {
+        "search": "",
+        "rules": [],
+        "sort": "column",
+        "direction": "desc"
+      },
+      "expected": [
+        "b",
+        "c",
+        "a",
+        "e",
+        "d"
+      ]
+    },
+    {
+      "name": "AND across search and rules",
+      "query": {
+        "search": "api team",
+        "rules": [
+          {
+            "field": "priority",
+            "operator": "gte",
+            "value": "2"
+          },
+          {
+            "field": "storyPoints",
+            "operator": "lte",
+            "value": "2"
+          }
+        ],
+        "sort": "title",
+        "direction": "desc"
+      },
+      "expected": [
+        "a",
+        "e"
+      ]
+    },
+    {
+      "name": "invalid numeric",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "priority",
+            "operator": "gte",
+            "value": "invalid"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "empty numeric",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "priority",
+            "operator": "eq",
+            "value": ""
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    },
+    {
+      "name": "invalid date",
+      "query": {
+        "search": "",
+        "rules": [
+          {
+            "field": "dueDate",
+            "operator": "gte",
+            "value": "invalid"
+          }
+        ],
+        "sort": "",
+        "direction": "asc"
+      },
+      "expected": []
+    }
+  ]
+}

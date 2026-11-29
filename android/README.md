@@ -151,3 +151,15 @@ Developer accounts can use **Settings → Developer settings → View as user** 
 Emails without a registered app profile open a saved local unsigned profile with normal first-run defaults and Sign up/Sign in actions. Re-entering the same email restores that local configuration. Signup uploads its boards and portable settings without changing the developer’s own account; existing accounts require their password when using the Sign in option.
 
 Child work items offer **Transpose** in their context menu, also available by long-pressing a child link in a card’s Children section. This makes the child the parent of its former parent; if there was a grandparent, the promoted child takes the former parent’s place. Other child links, columns and work-item contents are preserved.
+
+## Search, filter, and sort
+
+Open the collapsed **Search, filter, and sort** section while viewing a board or All Work. It follows the VS Code `WorkItemQueryControls`/`workItemQuery.ts` options: Title, Description, Story Points, Priority, User preference, Difficulty Estimation, ADO WorkItem, SM Item, Labels, Due date, Recurring, Iteration, Tasks, Comments, Parent ID, Board and Column.
+
+Search is case-insensitive, checks every supported field and requires every whitespace-separated term to match. Add any number of filters; all rules must match. Comparisons include Contains, Equals, At least/on or after, At most/on or before, Is empty, Is filled, and Overdue for due dates. Date comparisons have native date/time pickers; numeric comparisons accept decimal values. Imported VS Code metadata is included alongside native Android fields.
+
+Sort by any supported field in ascending or descending order, or use Board order. Numeric fields sort numerically; text uses natural, case/accent-insensitive ordering, missing values remain last in either direction and ties retain their original order. Sorting changes the view only, not saved card ordering.
+
+On boards, active search or filters hide columns without matching work items. Sorting alone preserves empty columns. Clear filters restores the complete board. Card dragging is disabled while search, filters or sorting are active, matching the extension; context-menu actions remain available. Following a parent/child link clears the board query to reveal its target. Controls remain usable on read-only shared boards and query state stays local to the current view.
+
+`android/tests/WorkItemQueryTest.java` checks 150 reference results generated directly from the checked-in extension query implementation, plus native field/date mappings and empty-column behavior. Regenerate the fixture with `node android/tests/generate-query-parity.cjs` after installing the extension's dependencies. This does not modify the extension.
