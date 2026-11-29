@@ -24,6 +24,7 @@ final class CloudSharing {
     private CloudSharing(Context c){context=c;authListener=a->{stop();Host h=host.get();if(h!=null)start();};auth.addAuthStateListener(authListener);}
     private void message(String value){status=value;Host h=host.get();if(h!=null)h.cloudStatus();}
     static void reset(){if(instance!=null){instance.host=new WeakReference<>(null);instance.auth.removeAuthStateListener(instance.authListener);instance.stop();}instance=null;}
+    boolean incoming(JSONObject board){if(!needsApply||!board.has("_shared"))return false;Session session=sessions.get(BoardPermissions.sharedId(board));if(session==null||session.denied)return true;try{return !UserPreference.sameRemoteBoard(board,session.replica.records);}catch(JSONException error){return true;}}
     boolean pending(){if(operations>0||publishing)return true;for(Session s:sessions.values())if(s.writing||!s.replica.pending.isEmpty())return true;return false;}
     String status(){int count=0,pending=0;for(Session s:sessions.values())if(s.ready){count++;pending+=s.replica.pending.size();}return "Shared boards: "+count+" · "+pending+" pending changes"+(error.isEmpty()?(status.isEmpty()?"":" · "+status):" · "+error);}
     private Map<String,JSONObject> metadata(){Map<String,JSONObject> result=new HashMap<>();for(Session s:sessions.values())if(!s.denied&&s.meta!=null)result.put(s.id,s.meta);return result;}

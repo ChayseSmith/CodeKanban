@@ -1,0 +1,4236 @@
+{
+  "cases": [
+    {
+      "name": "new items",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "A",
+          "title": "A",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "B",
+          "title": "B",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "C",
+          "title": "C",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "D",
+          "title": "D",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "E",
+          "title": "E",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "D",
+        "E",
+        "C",
+        "B",
+        "A"
+      ],
+      "pairs": [
+        [
+          "A",
+          "B"
+        ],
+        [
+          "C",
+          "D"
+        ],
+        [
+          "B",
+          "D"
+        ],
+        [
+          "B",
+          "C"
+        ],
+        [
+          "D",
+          "E"
+        ],
+        [
+          "C",
+          "E"
+        ]
+      ],
+      "expected": {
+        "D": 1,
+        "E": 2,
+        "C": 3,
+        "B": 4,
+        "A": 5
+      }
+    },
+    {
+      "name": "ranked with additions",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "A",
+          "title": "A",
+          "column": "To Do",
+          "rank": 5
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "B",
+          "title": "B",
+          "column": "To Do",
+          "rank": 4
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "C",
+          "title": "C",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "F",
+          "title": "F",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "G",
+          "title": "G",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "G",
+        "F",
+        "C",
+        "B",
+        "A"
+      ],
+      "pairs": [
+        [
+          "F",
+          "G"
+        ],
+        [
+          "C",
+          "G"
+        ],
+        [
+          "C",
+          "F"
+        ]
+      ],
+      "expected": {
+        "G": 3,
+        "F": 4,
+        "C": 5,
+        "B": 6,
+        "A": 7
+      }
+    },
+    {
+      "name": "ties",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "A",
+          "title": "A",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "B",
+          "title": "B",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "C",
+          "title": "C",
+          "column": "To Do",
+          "rank": 5
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "D",
+          "title": "D",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "E",
+          "title": "E",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "F",
+          "title": "F",
+          "column": "To Do",
+          "rank": 6
+        }
+      ],
+      "additions": [],
+      "order": [
+        "A",
+        "B",
+        "D",
+        "E",
+        "C",
+        "F"
+      ],
+      "pairs": [
+        [
+          "B",
+          "D"
+        ]
+      ],
+      "expected": {
+        "A": 1,
+        "B": 2,
+        "D": 3,
+        "E": 4,
+        "C": 5,
+        "F": 6
+      }
+    },
+    {
+      "name": "preserve gaps",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "A",
+          "title": "A",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "B",
+          "title": "B",
+          "column": "To Do",
+          "rank": 10
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "C",
+          "title": "C",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "A",
+        "C",
+        "B"
+      ],
+      "pairs": [
+        [
+          "A",
+          "C"
+        ],
+        [
+          "B",
+          "C"
+        ]
+      ],
+      "expected": {
+        "A": 3,
+        "C": 4,
+        "B": 10
+      }
+    },
+    {
+      "name": "already ranked",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "A",
+          "title": "A",
+          "column": "To Do",
+          "rank": 8
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "B",
+          "title": "B",
+          "column": "To Do",
+          "rank": 2
+        }
+      ],
+      "additions": [],
+      "order": [
+        "B",
+        "A"
+      ],
+      "pairs": [],
+      "expected": {
+        "B": 2,
+        "A": 8
+      }
+    },
+    {
+      "name": "single",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "A",
+          "title": "A",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "A"
+      ],
+      "pairs": [],
+      "expected": {
+        "A": 1
+      }
+    },
+    {
+      "name": "resumed batches",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "A",
+          "title": "A",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "B",
+          "title": "B",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "C",
+          "title": "C",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [
+        [
+          {
+            "boardId": "board",
+            "listId": "column",
+            "cardId": "D",
+            "title": "D",
+            "column": "To Do",
+            "rank": 0
+          }
+        ],
+        [
+          {
+            "boardId": "board",
+            "listId": "column",
+            "cardId": "E",
+            "title": "E",
+            "column": "To Do",
+            "rank": 0
+          }
+        ]
+      ],
+      "order": [
+        "E",
+        "B",
+        "D",
+        "A",
+        "C"
+      ],
+      "pairs": [
+        [
+          "A",
+          "B"
+        ],
+        [
+          "B",
+          "C"
+        ],
+        [
+          "A",
+          "C"
+        ],
+        [
+          "B",
+          "D"
+        ],
+        [
+          "A",
+          "D"
+        ],
+        [
+          "B",
+          "E"
+        ]
+      ],
+      "expected": {
+        "E": 1,
+        "B": 2,
+        "D": 3,
+        "A": 4,
+        "C": 5
+      }
+    },
+    {
+      "name": "deterministic case 0",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 2
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item1",
+        "item0"
+      ],
+      "pairs": [],
+      "expected": {
+        "item0": 1,
+        "item1": 2
+      }
+    },
+    {
+      "name": "deterministic case 1",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item1",
+        "item0",
+        "item2"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item1",
+          "item2"
+        ],
+        [
+          "item0",
+          "item2"
+        ]
+      ],
+      "expected": {
+        "item1": 1,
+        "item0": 2,
+        "item2": 3
+      }
+    },
+    {
+      "name": "deterministic case 2",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item3",
+        "item0",
+        "item2",
+        "item1"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item1",
+          "item2"
+        ]
+      ],
+      "expected": {
+        "item3": 1,
+        "item0": 2,
+        "item2": 3,
+        "item1": 4
+      }
+    },
+    {
+      "name": "deterministic case 3",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 2
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item2",
+        "item1",
+        "item4",
+        "item0",
+        "item3"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item1",
+          "item4"
+        ]
+      ],
+      "expected": {
+        "item0": 1,
+        "item3": 2,
+        "item1": 3,
+        "item4": 4,
+        "item2": 5
+      }
+    },
+    {
+      "name": "deterministic case 4",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item2",
+        "item4",
+        "item5",
+        "item0",
+        "item1",
+        "item3"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item1",
+          "item3"
+        ],
+        [
+          "item2",
+          "item4"
+        ],
+        [
+          "item0",
+          "item4"
+        ],
+        [
+          "item0",
+          "item5"
+        ]
+      ],
+      "expected": {
+        "item2": 1,
+        "item4": 2,
+        "item5": 3,
+        "item0": 4,
+        "item1": 5,
+        "item3": 6
+      }
+    },
+    {
+      "name": "deterministic case 5",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item6",
+        "item0",
+        "item4",
+        "item5",
+        "item2",
+        "item1",
+        "item3"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item1",
+          "item2"
+        ],
+        [
+          "item1",
+          "item3"
+        ],
+        [
+          "item4",
+          "item6"
+        ],
+        [
+          "item0",
+          "item6"
+        ],
+        [
+          "item0",
+          "item4"
+        ],
+        [
+          "item2",
+          "item4"
+        ],
+        [
+          "item2",
+          "item5"
+        ]
+      ],
+      "expected": {
+        "item6": 1,
+        "item0": 2,
+        "item4": 3,
+        "item5": 4,
+        "item2": 5,
+        "item1": 6,
+        "item3": 7
+      }
+    },
+    {
+      "name": "deterministic case 6",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item7",
+          "title": "item7",
+          "column": "To Do",
+          "rank": 2
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item6",
+        "item1",
+        "item4",
+        "item3",
+        "item7",
+        "item2",
+        "item5",
+        "item0"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item3",
+          "item6"
+        ],
+        [
+          "item1",
+          "item4"
+        ],
+        [
+          "item1",
+          "item7"
+        ],
+        [
+          "item4",
+          "item7"
+        ],
+        [
+          "item2",
+          "item5"
+        ]
+      ],
+      "expected": {
+        "item6": 1,
+        "item3": 2,
+        "item0": 3,
+        "item1": 4,
+        "item4": 5,
+        "item7": 6,
+        "item2": 7,
+        "item5": 8
+      }
+    },
+    {
+      "name": "deterministic case 7",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item7",
+          "title": "item7",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item8",
+          "title": "item8",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item8",
+        "item0",
+        "item4",
+        "item6",
+        "item7",
+        "item3",
+        "item2",
+        "item5",
+        "item1"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item6",
+          "item7"
+        ],
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item1",
+          "item3"
+        ],
+        [
+          "item1",
+          "item2"
+        ],
+        [
+          "item4",
+          "item6"
+        ],
+        [
+          "item5",
+          "item6"
+        ],
+        [
+          "item5",
+          "item7"
+        ],
+        [
+          "item0",
+          "item4"
+        ],
+        [
+          "item3",
+          "item4"
+        ],
+        [
+          "item3",
+          "item6"
+        ],
+        [
+          "item3",
+          "item7"
+        ],
+        [
+          "item3",
+          "item5"
+        ],
+        [
+          "item2",
+          "item5"
+        ],
+        [
+          "item1",
+          "item5"
+        ],
+        [
+          "item0",
+          "item8"
+        ]
+      ],
+      "expected": {
+        "item8": 1,
+        "item0": 2,
+        "item4": 3,
+        "item6": 4,
+        "item7": 5,
+        "item3": 6,
+        "item2": 7,
+        "item5": 8,
+        "item1": 9
+      }
+    },
+    {
+      "name": "deterministic case 8",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item7",
+          "title": "item7",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item8",
+          "title": "item8",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item9",
+          "title": "item9",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item5",
+        "item7",
+        "item3",
+        "item6",
+        "item8",
+        "item4",
+        "item0",
+        "item2",
+        "item9",
+        "item1"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item6",
+          "item7"
+        ],
+        [
+          "item8",
+          "item9"
+        ],
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item1",
+          "item2"
+        ],
+        [
+          "item5",
+          "item7"
+        ],
+        [
+          "item4",
+          "item7"
+        ],
+        [
+          "item4",
+          "item6"
+        ],
+        [
+          "item3",
+          "item5"
+        ],
+        [
+          "item3",
+          "item7"
+        ],
+        [
+          "item3",
+          "item6"
+        ],
+        [
+          "item0",
+          "item6"
+        ],
+        [
+          "item0",
+          "item4"
+        ],
+        [
+          "item5",
+          "item8"
+        ],
+        [
+          "item7",
+          "item8"
+        ],
+        [
+          "item3",
+          "item8"
+        ],
+        [
+          "item6",
+          "item8"
+        ],
+        [
+          "item4",
+          "item8"
+        ],
+        [
+          "item4",
+          "item9"
+        ],
+        [
+          "item0",
+          "item9"
+        ],
+        [
+          "item2",
+          "item9"
+        ],
+        [
+          "item1",
+          "item9"
+        ]
+      ],
+      "expected": {
+        "item5": 1,
+        "item7": 2,
+        "item3": 3,
+        "item6": 4,
+        "item8": 5,
+        "item4": 6,
+        "item0": 7,
+        "item2": 8,
+        "item9": 9,
+        "item1": 10
+      }
+    },
+    {
+      "name": "deterministic case 9",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item7",
+          "title": "item7",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item8",
+          "title": "item8",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item9",
+          "title": "item9",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item10",
+          "title": "item10",
+          "column": "To Do",
+          "rank": 2
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item9",
+        "item10",
+        "item5",
+        "item4",
+        "item6",
+        "item7",
+        "item3",
+        "item2",
+        "item0",
+        "item8",
+        "item1"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item6",
+          "item9"
+        ],
+        [
+          "item3",
+          "item9"
+        ],
+        [
+          "item3",
+          "item6"
+        ],
+        [
+          "item1",
+          "item4"
+        ],
+        [
+          "item7",
+          "item10"
+        ],
+        [
+          "item4",
+          "item10"
+        ],
+        [
+          "item4",
+          "item7"
+        ],
+        [
+          "item1",
+          "item7"
+        ],
+        [
+          "item2",
+          "item5"
+        ],
+        [
+          "item5",
+          "item8"
+        ],
+        [
+          "item2",
+          "item8"
+        ]
+      ],
+      "expected": {
+        "item9": 1,
+        "item6": 2,
+        "item3": 3,
+        "item0": 4,
+        "item10": 5,
+        "item4": 6,
+        "item7": 7,
+        "item1": 8,
+        "item5": 9,
+        "item2": 10,
+        "item8": 11
+      }
+    },
+    {
+      "name": "deterministic case 10",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item7",
+          "title": "item7",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item8",
+          "title": "item8",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item9",
+          "title": "item9",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item10",
+          "title": "item10",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item11",
+          "title": "item11",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item6",
+        "item11",
+        "item5",
+        "item4",
+        "item10",
+        "item8",
+        "item1",
+        "item3",
+        "item2",
+        "item0",
+        "item9",
+        "item7"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item6",
+          "item7"
+        ],
+        [
+          "item8",
+          "item9"
+        ],
+        [
+          "item10",
+          "item11"
+        ],
+        [
+          "item1",
+          "item3"
+        ],
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item5",
+          "item6"
+        ],
+        [
+          "item5",
+          "item7"
+        ],
+        [
+          "item4",
+          "item7"
+        ],
+        [
+          "item8",
+          "item11"
+        ],
+        [
+          "item8",
+          "item10"
+        ],
+        [
+          "item1",
+          "item6"
+        ],
+        [
+          "item1",
+          "item5"
+        ],
+        [
+          "item1",
+          "item4"
+        ],
+        [
+          "item1",
+          "item7"
+        ],
+        [
+          "item3",
+          "item7"
+        ],
+        [
+          "item2",
+          "item7"
+        ],
+        [
+          "item0",
+          "item7"
+        ],
+        [
+          "item6",
+          "item11"
+        ],
+        [
+          "item5",
+          "item11"
+        ],
+        [
+          "item5",
+          "item10"
+        ],
+        [
+          "item4",
+          "item10"
+        ],
+        [
+          "item1",
+          "item10"
+        ],
+        [
+          "item1",
+          "item8"
+        ],
+        [
+          "item1",
+          "item9"
+        ],
+        [
+          "item3",
+          "item9"
+        ],
+        [
+          "item2",
+          "item9"
+        ],
+        [
+          "item0",
+          "item9"
+        ],
+        [
+          "item7",
+          "item9"
+        ]
+      ],
+      "expected": {
+        "item6": 1,
+        "item11": 2,
+        "item5": 3,
+        "item4": 4,
+        "item10": 5,
+        "item8": 6,
+        "item1": 7,
+        "item3": 8,
+        "item2": 9,
+        "item0": 10,
+        "item9": 11,
+        "item7": 12
+      }
+    },
+    {
+      "name": "deterministic case 11",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item7",
+          "title": "item7",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item8",
+          "title": "item8",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item9",
+          "title": "item9",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item10",
+          "title": "item10",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item11",
+          "title": "item11",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item12",
+          "title": "item12",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item0",
+        "item1",
+        "item7",
+        "item6",
+        "item10",
+        "item3",
+        "item11",
+        "item9",
+        "item2",
+        "item5",
+        "item4",
+        "item12",
+        "item8"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item6",
+          "item7"
+        ],
+        [
+          "item8",
+          "item9"
+        ],
+        [
+          "item10",
+          "item11"
+        ],
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item1",
+          "item3"
+        ],
+        [
+          "item5",
+          "item7"
+        ],
+        [
+          "item5",
+          "item6"
+        ],
+        [
+          "item9",
+          "item10"
+        ],
+        [
+          "item9",
+          "item11"
+        ],
+        [
+          "item0",
+          "item7"
+        ],
+        [
+          "item1",
+          "item7"
+        ],
+        [
+          "item3",
+          "item7"
+        ],
+        [
+          "item3",
+          "item6"
+        ],
+        [
+          "item3",
+          "item5"
+        ],
+        [
+          "item2",
+          "item5"
+        ],
+        [
+          "item10",
+          "item12"
+        ],
+        [
+          "item11",
+          "item12"
+        ],
+        [
+          "item9",
+          "item12"
+        ],
+        [
+          "item8",
+          "item12"
+        ],
+        [
+          "item0",
+          "item10"
+        ],
+        [
+          "item1",
+          "item10"
+        ],
+        [
+          "item7",
+          "item10"
+        ],
+        [
+          "item6",
+          "item10"
+        ],
+        [
+          "item3",
+          "item10"
+        ],
+        [
+          "item3",
+          "item11"
+        ],
+        [
+          "item2",
+          "item11"
+        ],
+        [
+          "item2",
+          "item9"
+        ],
+        [
+          "item2",
+          "item12"
+        ],
+        [
+          "item5",
+          "item12"
+        ],
+        [
+          "item4",
+          "item12"
+        ]
+      ],
+      "expected": {
+        "item0": 1,
+        "item1": 2,
+        "item7": 3,
+        "item6": 4,
+        "item10": 5,
+        "item3": 6,
+        "item11": 7,
+        "item9": 8,
+        "item2": 9,
+        "item5": 10,
+        "item4": 11,
+        "item12": 12,
+        "item8": 13
+      }
+    },
+    {
+      "name": "deterministic case 12",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 2
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item1",
+        "item0"
+      ],
+      "pairs": [],
+      "expected": {
+        "item0": 1,
+        "item1": 2
+      }
+    },
+    {
+      "name": "deterministic case 13",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item0",
+        "item1",
+        "item2"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item1",
+          "item2"
+        ]
+      ],
+      "expected": {
+        "item0": 1,
+        "item1": 2,
+        "item2": 3
+      }
+    },
+    {
+      "name": "deterministic case 14",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item2",
+        "item0",
+        "item1",
+        "item3"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item1",
+          "item3"
+        ]
+      ],
+      "expected": {
+        "item2": 1,
+        "item0": 2,
+        "item1": 3,
+        "item3": 4
+      }
+    },
+    {
+      "name": "deterministic case 15",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 2
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item1",
+        "item4",
+        "item0",
+        "item2",
+        "item3"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item1",
+          "item4"
+        ]
+      ],
+      "expected": {
+        "item0": 1,
+        "item3": 2,
+        "item1": 3,
+        "item4": 4,
+        "item2": 5
+      }
+    },
+    {
+      "name": "deterministic case 16",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item3",
+        "item5",
+        "item1",
+        "item4",
+        "item0",
+        "item2"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item1",
+          "item3"
+        ],
+        [
+          "item1",
+          "item2"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item3",
+          "item5"
+        ],
+        [
+          "item1",
+          "item5"
+        ],
+        [
+          "item1",
+          "item4"
+        ],
+        [
+          "item0",
+          "item4"
+        ]
+      ],
+      "expected": {
+        "item3": 1,
+        "item5": 2,
+        "item1": 3,
+        "item4": 4,
+        "item0": 5,
+        "item2": 6
+      }
+    },
+    {
+      "name": "deterministic case 17",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item3",
+        "item5",
+        "item4",
+        "item2",
+        "item0",
+        "item6",
+        "item1"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item5",
+          "item6"
+        ],
+        [
+          "item4",
+          "item6"
+        ],
+        [
+          "item3",
+          "item5"
+        ],
+        [
+          "item2",
+          "item5"
+        ],
+        [
+          "item2",
+          "item4"
+        ],
+        [
+          "item2",
+          "item6"
+        ],
+        [
+          "item0",
+          "item6"
+        ],
+        [
+          "item1",
+          "item6"
+        ]
+      ],
+      "expected": {
+        "item3": 1,
+        "item5": 2,
+        "item4": 3,
+        "item2": 4,
+        "item0": 5,
+        "item6": 6,
+        "item1": 7
+      }
+    },
+    {
+      "name": "deterministic case 18",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item7",
+          "title": "item7",
+          "column": "To Do",
+          "rank": 2
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item5",
+        "item4",
+        "item1",
+        "item7",
+        "item2",
+        "item3",
+        "item6",
+        "item0"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item3",
+          "item6"
+        ],
+        [
+          "item0",
+          "item6"
+        ],
+        [
+          "item1",
+          "item4"
+        ],
+        [
+          "item4",
+          "item7"
+        ],
+        [
+          "item1",
+          "item7"
+        ],
+        [
+          "item2",
+          "item5"
+        ]
+      ],
+      "expected": {
+        "item3": 1,
+        "item6": 2,
+        "item0": 3,
+        "item4": 4,
+        "item1": 5,
+        "item7": 6,
+        "item5": 7,
+        "item2": 8
+      }
+    },
+    {
+      "name": "deterministic case 19",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item7",
+          "title": "item7",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item8",
+          "title": "item8",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item8",
+        "item2",
+        "item7",
+        "item3",
+        "item0",
+        "item6",
+        "item5",
+        "item1",
+        "item4"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item6",
+          "item7"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item5",
+          "item7"
+        ],
+        [
+          "item5",
+          "item6"
+        ],
+        [
+          "item2",
+          "item7"
+        ],
+        [
+          "item3",
+          "item7"
+        ],
+        [
+          "item3",
+          "item6"
+        ],
+        [
+          "item0",
+          "item6"
+        ],
+        [
+          "item1",
+          "item6"
+        ],
+        [
+          "item1",
+          "item5"
+        ],
+        [
+          "item1",
+          "item4"
+        ],
+        [
+          "item2",
+          "item8"
+        ]
+      ],
+      "expected": {
+        "item8": 1,
+        "item2": 2,
+        "item7": 3,
+        "item3": 4,
+        "item0": 5,
+        "item6": 6,
+        "item5": 7,
+        "item1": 8,
+        "item4": 9
+      }
+    },
+    {
+      "name": "deterministic case 20",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item7",
+          "title": "item7",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item8",
+          "title": "item8",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item9",
+          "title": "item9",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item5",
+        "item7",
+        "item6",
+        "item2",
+        "item0",
+        "item4",
+        "item9",
+        "item8",
+        "item1",
+        "item3"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item6",
+          "item7"
+        ],
+        [
+          "item8",
+          "item9"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item1",
+          "item3"
+        ],
+        [
+          "item5",
+          "item7"
+        ],
+        [
+          "item4",
+          "item7"
+        ],
+        [
+          "item4",
+          "item6"
+        ],
+        [
+          "item2",
+          "item5"
+        ],
+        [
+          "item2",
+          "item7"
+        ],
+        [
+          "item2",
+          "item6"
+        ],
+        [
+          "item2",
+          "item4"
+        ],
+        [
+          "item0",
+          "item4"
+        ],
+        [
+          "item1",
+          "item4"
+        ],
+        [
+          "item5",
+          "item9"
+        ],
+        [
+          "item7",
+          "item9"
+        ],
+        [
+          "item6",
+          "item9"
+        ],
+        [
+          "item2",
+          "item9"
+        ],
+        [
+          "item0",
+          "item9"
+        ],
+        [
+          "item4",
+          "item9"
+        ],
+        [
+          "item1",
+          "item9"
+        ],
+        [
+          "item1",
+          "item8"
+        ]
+      ],
+      "expected": {
+        "item5": 1,
+        "item7": 2,
+        "item6": 3,
+        "item2": 4,
+        "item0": 5,
+        "item4": 6,
+        "item9": 7,
+        "item8": 8,
+        "item1": 9,
+        "item3": 10
+      }
+    },
+    {
+      "name": "deterministic case 21",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item7",
+          "title": "item7",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item8",
+          "title": "item8",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item9",
+          "title": "item9",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item10",
+          "title": "item10",
+          "column": "To Do",
+          "rank": 2
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item3",
+        "item9",
+        "item7",
+        "item1",
+        "item0",
+        "item10",
+        "item4",
+        "item8",
+        "item6",
+        "item5",
+        "item2"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item6",
+          "item9"
+        ],
+        [
+          "item3",
+          "item9"
+        ],
+        [
+          "item0",
+          "item9"
+        ],
+        [
+          "item0",
+          "item6"
+        ],
+        [
+          "item1",
+          "item4"
+        ],
+        [
+          "item7",
+          "item10"
+        ],
+        [
+          "item1",
+          "item7"
+        ],
+        [
+          "item1",
+          "item10"
+        ],
+        [
+          "item4",
+          "item10"
+        ],
+        [
+          "item2",
+          "item5"
+        ],
+        [
+          "item5",
+          "item8"
+        ]
+      ],
+      "expected": {
+        "item3": 1,
+        "item9": 2,
+        "item0": 3,
+        "item6": 4,
+        "item7": 5,
+        "item1": 6,
+        "item10": 7,
+        "item4": 8,
+        "item8": 9,
+        "item5": 10,
+        "item2": 11
+      }
+    },
+    {
+      "name": "deterministic case 22",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item7",
+          "title": "item7",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item8",
+          "title": "item8",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item9",
+          "title": "item9",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item10",
+          "title": "item10",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item11",
+          "title": "item11",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item7",
+        "item6",
+        "item4",
+        "item1",
+        "item5",
+        "item3",
+        "item10",
+        "item2",
+        "item8",
+        "item9",
+        "item11",
+        "item0"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item6",
+          "item7"
+        ],
+        [
+          "item8",
+          "item9"
+        ],
+        [
+          "item10",
+          "item11"
+        ],
+        [
+          "item1",
+          "item3"
+        ],
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item4",
+          "item7"
+        ],
+        [
+          "item4",
+          "item6"
+        ],
+        [
+          "item8",
+          "item10"
+        ],
+        [
+          "item8",
+          "item11"
+        ],
+        [
+          "item9",
+          "item11"
+        ],
+        [
+          "item1",
+          "item7"
+        ],
+        [
+          "item1",
+          "item6"
+        ],
+        [
+          "item1",
+          "item4"
+        ],
+        [
+          "item1",
+          "item5"
+        ],
+        [
+          "item3",
+          "item5"
+        ],
+        [
+          "item7",
+          "item10"
+        ],
+        [
+          "item6",
+          "item10"
+        ],
+        [
+          "item4",
+          "item10"
+        ],
+        [
+          "item1",
+          "item10"
+        ],
+        [
+          "item5",
+          "item10"
+        ],
+        [
+          "item3",
+          "item10"
+        ],
+        [
+          "item2",
+          "item10"
+        ],
+        [
+          "item2",
+          "item8"
+        ],
+        [
+          "item0",
+          "item8"
+        ],
+        [
+          "item0",
+          "item9"
+        ],
+        [
+          "item0",
+          "item11"
+        ]
+      ],
+      "expected": {
+        "item7": 1,
+        "item6": 2,
+        "item4": 3,
+        "item1": 4,
+        "item5": 5,
+        "item3": 6,
+        "item10": 7,
+        "item2": 8,
+        "item8": 9,
+        "item9": 10,
+        "item11": 11,
+        "item0": 12
+      }
+    },
+    {
+      "name": "deterministic case 23",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item7",
+          "title": "item7",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item8",
+          "title": "item8",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item9",
+          "title": "item9",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item10",
+          "title": "item10",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item11",
+          "title": "item11",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item12",
+          "title": "item12",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item9",
+        "item1",
+        "item7",
+        "item8",
+        "item6",
+        "item0",
+        "item2",
+        "item5",
+        "item3",
+        "item4",
+        "item12",
+        "item10",
+        "item11"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item6",
+          "item7"
+        ],
+        [
+          "item8",
+          "item9"
+        ],
+        [
+          "item10",
+          "item11"
+        ],
+        [
+          "item1",
+          "item2"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item5",
+          "item7"
+        ],
+        [
+          "item5",
+          "item6"
+        ],
+        [
+          "item9",
+          "item10"
+        ],
+        [
+          "item8",
+          "item10"
+        ],
+        [
+          "item1",
+          "item7"
+        ],
+        [
+          "item0",
+          "item7"
+        ],
+        [
+          "item0",
+          "item6"
+        ],
+        [
+          "item0",
+          "item5"
+        ],
+        [
+          "item2",
+          "item5"
+        ],
+        [
+          "item3",
+          "item5"
+        ],
+        [
+          "item3",
+          "item4"
+        ],
+        [
+          "item9",
+          "item12"
+        ],
+        [
+          "item8",
+          "item12"
+        ],
+        [
+          "item10",
+          "item12"
+        ],
+        [
+          "item1",
+          "item9"
+        ],
+        [
+          "item1",
+          "item8"
+        ],
+        [
+          "item7",
+          "item8"
+        ],
+        [
+          "item6",
+          "item8"
+        ],
+        [
+          "item6",
+          "item12"
+        ],
+        [
+          "item0",
+          "item12"
+        ],
+        [
+          "item2",
+          "item12"
+        ],
+        [
+          "item5",
+          "item12"
+        ],
+        [
+          "item3",
+          "item12"
+        ],
+        [
+          "item4",
+          "item12"
+        ]
+      ],
+      "expected": {
+        "item9": 1,
+        "item1": 2,
+        "item7": 3,
+        "item8": 4,
+        "item6": 5,
+        "item0": 6,
+        "item2": 7,
+        "item5": 8,
+        "item3": 9,
+        "item4": 10,
+        "item12": 11,
+        "item10": 12,
+        "item11": 13
+      }
+    },
+    {
+      "name": "deterministic case 24",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 2
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item1",
+        "item0"
+      ],
+      "pairs": [],
+      "expected": {
+        "item0": 1,
+        "item1": 2
+      }
+    },
+    {
+      "name": "deterministic case 25",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item1",
+        "item2",
+        "item0"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item1",
+          "item2"
+        ],
+        [
+          "item0",
+          "item2"
+        ]
+      ],
+      "expected": {
+        "item1": 1,
+        "item2": 2,
+        "item0": 3
+      }
+    },
+    {
+      "name": "deterministic case 26",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item3",
+        "item1",
+        "item2",
+        "item0"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item1",
+          "item3"
+        ],
+        [
+          "item1",
+          "item2"
+        ],
+        [
+          "item0",
+          "item2"
+        ]
+      ],
+      "expected": {
+        "item3": 1,
+        "item1": 2,
+        "item2": 3,
+        "item0": 4
+      }
+    },
+    {
+      "name": "deterministic case 27",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 2
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 3
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 1
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 2
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item2",
+        "item1",
+        "item4",
+        "item3",
+        "item0"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item1",
+          "item4"
+        ]
+      ],
+      "expected": {
+        "item3": 1,
+        "item0": 2,
+        "item1": 3,
+        "item4": 4,
+        "item2": 5
+      }
+    },
+    {
+      "name": "deterministic case 28",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item2",
+        "item1",
+        "item5",
+        "item4",
+        "item0",
+        "item3"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item1",
+          "item2"
+        ],
+        [
+          "item1",
+          "item3"
+        ],
+        [
+          "item0",
+          "item3"
+        ],
+        [
+          "item2",
+          "item5"
+        ],
+        [
+          "item1",
+          "item5"
+        ],
+        [
+          "item0",
+          "item5"
+        ],
+        [
+          "item0",
+          "item4"
+        ]
+      ],
+      "expected": {
+        "item2": 1,
+        "item1": 2,
+        "item5": 3,
+        "item4": 4,
+        "item0": 5,
+        "item3": 6
+      }
+    },
+    {
+      "name": "deterministic case 29",
+      "items": [
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item0",
+          "title": "item0",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item1",
+          "title": "item1",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item2",
+          "title": "item2",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item3",
+          "title": "item3",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item4",
+          "title": "item4",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item5",
+          "title": "item5",
+          "column": "To Do",
+          "rank": 0
+        },
+        {
+          "boardId": "board",
+          "listId": "column",
+          "cardId": "item6",
+          "title": "item6",
+          "column": "To Do",
+          "rank": 0
+        }
+      ],
+      "additions": [],
+      "order": [
+        "item3",
+        "item1",
+        "item6",
+        "item0",
+        "item4",
+        "item5",
+        "item2"
+      ],
+      "pairs": [
+        [
+          "item0",
+          "item1"
+        ],
+        [
+          "item2",
+          "item3"
+        ],
+        [
+          "item4",
+          "item5"
+        ],
+        [
+          "item1",
+          "item3"
+        ],
+        [
+          "item1",
+          "item2"
+        ],
+        [
+          "item0",
+          "item2"
+        ],
+        [
+          "item4",
+          "item6"
+        ],
+        [
+          "item3",
+          "item6"
+        ],
+        [
+          "item1",
+          "item6"
+        ],
+        [
+          "item0",
+          "item6"
+        ],
+        [
+          "item0",
+          "item4"
+        ],
+        [
+          "item2",
+          "item4"
+        ],
+        [
+          "item2",
+          "item5"
+        ]
+      ],
+      "expected": {
+        "item3": 1,
+        "item1": 2,
+        "item6": 3,
+        "item0": 4,
+        "item4": 5,
+        "item5": 6,
+        "item2": 7
+      }
+    }
+  ]
+}

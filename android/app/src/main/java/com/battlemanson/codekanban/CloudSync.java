@@ -21,6 +21,7 @@ final class CloudSync {
     private WeakReference<Host> host=new WeakReference<>(null);private ListenerRegistration listener;private CloudReplica replica;private String uid="",status="Not connected";private boolean writing,needsApply,linking,blocked;
     private CloudSync(Context context){this.context=context;prefs=context.getSharedPreferences(ViewAs.scope()+"cloud_sync",Context.MODE_PRIVATE);authListener=a->{stop();if(ViewAs.guest())return;if(a.getCurrentUser()!=null&&ViewAs.uid(a.getCurrentUser()).equals(prefs.getString("linkedUid",""))&&host.get()!=null)start();else update("Sign in, then choose how to connect your boards.");};auth.addAuthStateListener(authListener);}
     static void reset(){if(instance!=null){instance.host=new WeakReference<>(null);instance.auth.removeAuthStateListener(instance.authListener);instance.stop();}instance=null;}
+    boolean incoming(JSONObject board){if(!needsApply||replica==null||board.has("_shared"))return false;try{return !UserPreference.sameRemoteBoard(board,replica.records);}catch(JSONException error){return true;}}
     boolean pending(){return writing||linking||replica!=null&&!replica.pending.isEmpty();}
     String status(){return status+(replica==null?"":" · "+replica.pending.size()+" pending changes");}
     boolean linked(){return auth.getCurrentUser()!=null&&ViewAs.uid(auth.getCurrentUser()).equals(prefs.getString("linkedUid",""));}
