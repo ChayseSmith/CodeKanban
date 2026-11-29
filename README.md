@@ -8,7 +8,7 @@ Native Android and VS Code Kanban boards using the same Firebase backend.
 
 ## Install
 
-Download `code-kanban.apk` or `code-kanban.vsix` from a versioned [GitHub release](https://github.com/ChayseSmith/CodeKanban/releases). In VS Code, use **Extensions → … → Install from VSIX…**, select the file, and reload the window.
+Download `code-kanban.apk` or `code-kanban-<version>.vsix` from a versioned [GitHub release](https://github.com/ChayseSmith/CodeKanban/releases). In VS Code, use **Extensions → … → Install from VSIX…**, select the file, and reload the window.
 
 Non-default branch pushes publish beta builds. Stable builds retain the weekly Sunday release schedule. Each versioned release contains both installers; Android channel feeds still describe the APK only.
 

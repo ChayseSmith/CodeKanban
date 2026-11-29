@@ -2,7 +2,7 @@
 
 ## First use
 
-Install `code-kanban.vsix` from a versioned GitHub release using **Extensions → … → Install from VSIX…**. Reload the window. The extension retains its existing extension ID so manually installing the VSIX upgrades the existing extension. This repository does not publish to the original author's Marketplace listing.
+Install `code-kanban-<version>.vsix` from a versioned GitHub release using **Extensions → … → Install from VSIX…**. Reload the window. The extension retains its existing extension ID so manually installing the VSIX upgrades the existing extension. This repository does not publish to the original author's Marketplace listing.
 
 Open a file board and choose **Cloud sign in → Sign in**, using the Android account's email/password. You can also create an account, reset its password, request email verification, or sign out from this menu. Passwords are collected by VS Code's native password input. Firebase authentication tokens are persisted through VS Code SecretStorage, outside board documents and webviews.
 

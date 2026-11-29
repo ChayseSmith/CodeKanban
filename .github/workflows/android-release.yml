@@ -99,7 +99,10 @@ jobs:
           npm run check:types
           npm run test:unit
           npm version "0.3.$GITHUB_RUN_NUMBER" --no-git-tag-version
-          npx vsce package --no-dependencies --no-yarn --out ../release-output/code-kanban.vsix
+          vsix_version="$(node -p "require('./package.json').version")"
+          vsix_file="code-kanban-$vsix_version.vsix"
+          npx vsce package --no-dependencies --no-yarn --out "../release-output/$vsix_file"
+          echo "VSIX_FILE=$vsix_file" >> "$GITHUB_ENV"
       - name: Set up Java for Firestore emulator
         uses: actions/setup-java@v4
         with:
@@ -166,7 +169,7 @@ jobs:
           path: |
             release-output/code-kanban.apk
             release-output/update.json
-            release-output/code-kanban.vsix
+            release-output/code-kanban-*.vsix
           if-no-files-found: error
       - name: Publish public GitHub release
         shell: bash
@@ -176,7 +179,7 @@ jobs:
           set -euo pipefail
           flags=(--latest=false)
           if [[ "$RELEASE_CHANNEL" == stable ]]; then flags=(--latest); else flags+=(--prerelease); fi
-          gh release create "android-$VERSION_CODE" release-output/code-kanban.apk release-output/update.json release-output/code-kanban.vsix \
+          gh release create "android-$VERSION_CODE" release-output/code-kanban.apk release-output/update.json "release-output/$VSIX_FILE" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Code Kanban Android build $VERSION_CODE" \
             --notes "Signed Android $RELEASE_CHANNEL build $VERSION_CODE and VS Code extension with Firebase cloud sync." "${flags[@]}"
