@@ -1,0 +1,653 @@
+{
+  "name": "code-kanban",
+  "displayName": "Code Kanban Boards",
+  "description": "Lightweight kanban boards for your projects, embedded in VSCode.",
+  "version": "0.3.0",
+  "author": "Chayse Smith",
+  "license": "MIT",
+  "publisher": "marcover9000",
+  "icon": "assets/icon.png",
+  "galleryBanner": {
+    "color": "#0F172A",
+    "theme": "dark"
+  },
+  "private": true,
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "kanban",
+    "todo",
+    "task",
+    "board",
+    "project-management",
+    "agile",
+    "productivity",
+    "notes"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ChayseSmith/CodeKanban.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ChayseSmith/CodeKanban/issues"
+  },
+  "homepage": "https://github.com/ChayseSmith/CodeKanban#readme",
+  "activationEvents": [
+    "onStartupFinished",
+    "onView:code-kanban.shortcut-view",
+    "onView:code-kanban.panel-view",
+    "onView:code-kanban.tasks-view",
+    "onView:code-kanban.taskless-view",
+    "onView:code-kanban.cross-board-view",
+    "onView:code-kanban.audit-view"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "code-kanban.edit",
+        "displayName": "Code Kanban Boards",
+        "selector": [
+          {
+            "filenamePattern": "*.kanban"
+          }
+        ]
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "code-kanban",
+          "title": "Code Kanban",
+          "icon": "media/code-kanban-activity-bar.svg"
+        }
+      ]
+    },
+    "views": {
+      "code-kanban": [
+        {
+          "id": "code-kanban.shortcut-view",
+          "name": "Code Kanban",
+          "when": "config.code-kanban.activity-bar-mode == 'shortcut' && config.code-kanban.shortcut-mode.button-location == 'activity-bar'",
+          "type": "webview"
+        },
+        {
+          "id": "code-kanban.panel-view",
+          "name": "Board",
+          "when": "config.code-kanban.activity-bar-mode == 'panel'",
+          "type": "webview",
+          "visibility": "visible",
+          "initialSize": 65
+        },
+        {
+          "id": "code-kanban.tasks-view",
+          "name": "Tasks",
+          "when": "config.code-kanban.activity-bar-mode == 'panel'",
+          "type": "webview",
+          "visibility": "visible",
+          "initialSize": 35
+        },
+        {
+          "id": "code-kanban.taskless-view",
+          "name": "Taskless Work Items",
+          "when": "config.code-kanban.activity-bar-mode == 'panel'",
+          "type": "webview",
+          "visibility": "visible",
+          "initialSize": 25
+        },
+        {
+          "id": "code-kanban.cross-board-view",
+          "name": "Cross-Board Column View",
+          "when": "config.code-kanban.activity-bar-mode == 'panel'",
+          "type": "webview",
+          "visibility": "visible",
+          "initialSize": 35
+        },
+        {
+          "id": "code-kanban.audit-view",
+          "name": "Audit History",
+          "when": "config.code-kanban.activity-bar-mode == 'panel'",
+          "type": "webview",
+          "visibility": "visible",
+          "initialSize": 35
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "code-kanban.new",
+        "title": "Code Kanban: Create new Kanban",
+        "icon": "$(add)"
+      },
+      {
+        "command": "code-kanban.toggle",
+        "title": "Code Kanban: Toggle todo board"
+      },
+      {
+        "command": "code-kanban.configure-master-board",
+        "title": "Code Kanban: Configure Master Board"
+      },
+      {
+        "command": "code-kanban.configure-default-template",
+        "title": "Code Kanban: Configure Default Template"
+      },
+      {
+        "command": "code-kanban.show-tasks",
+        "title": "Code Kanban: Show Tasks",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "code-kanban.preview-alarm",
+        "title": "Code Kanban: Preview Alarm Sounds"
+      },
+      {
+        "command": "code-kanban.reminder-status",
+        "title": "Code Kanban: Reminder Status"
+      },
+      {
+        "command": "code-kanban.add-selection-as-work-items",
+        "title": "Code Kanban: Add Selection as Work Items"
+      },
+      {
+        "command": "code-kanban.add-selection-as-tasks",
+        "title": "Code Kanban: Add Selection as Tasks in a Work Item"
+      },
+      {
+        "command": "code-kanban.show-taskless-work-items",
+        "title": "Code Kanban: Show Taskless Work Items"
+      },
+      {
+        "command": "code-kanban.create-folder-board",
+        "title": "Create new kanban board"
+      },
+      {
+        "command": "code-kanban.add-selection-as-parented-work-items",
+        "title": "Code Kanban: Add Selection as Parented Work Items"
+      },
+      {
+        "command": "code-kanban.show-cross-board-columns",
+        "title": "Code Kanban: Show Cross-Board Column View"
+      },
+      {
+        "command": "code-kanban.collapse-board-columns",
+        "title": "Collapse all",
+        "icon": "$(collapse-all)"
+      },
+      {
+        "command": "code-kanban.collapse-cross-board-columns",
+        "title": "Collapse all",
+        "icon": "$(collapse-all)"
+      },
+      {
+        "command": "code-kanban.show-audit-history",
+        "title": "Code Kanban: Show Audit History"
+      },
+      {
+        "command": "code-kanban.global-reload",
+        "title": "Global reload",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "code-kanban.new-ado-user-story",
+        "title": "New ADO Work Item",
+        "icon": "media/azure-devops.svg"
+      },
+      {
+        "command": "code-kanban.add-work-item-bookmark",
+        "title": "Add Work Item Bookmark"
+      },
+      {
+        "command": "code-kanban.add-todos-as-bookmarks",
+        "title": "Add TODO items as bookmarks"
+      },
+      {
+        "command": "code-kanban.cloud-account",
+        "title": "Code Kanban: Cloud Sync Account"
+      },
+      {
+        "command": "code-kanban.cloud-open",
+        "title": "Code Kanban: Open Cloud Boards"
+      },
+      {
+        "command": "code-kanban.cloud-migrate",
+        "title": "Code Kanban: Migrate Board to Cloud"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "code-kanban.toggle",
+        "key": "ctrl+alt+k",
+        "mac": "cmd+alt+k"
+      },
+      {
+        "command": "code-kanban.add-selection-as-work-items",
+        "key": "ctrl+alt+shift+w",
+        "mac": "cmd+alt+shift+w",
+        "when": "editorTextFocus && editorHasSelection"
+      },
+      {
+        "command": "code-kanban.add-selection-as-tasks",
+        "key": "ctrl+alt+shift+t",
+        "mac": "cmd+alt+shift+t",
+        "when": "editorTextFocus && editorHasSelection"
+      }
+    ],
+    "configuration": {
+      "type": "object",
+      "title": "Code Kanban",
+      "properties": {
+        "code-kanban.theme": {
+          "title": "Code Kanban Theme",
+          "type": "string",
+          "default": "system",
+          "enum": [
+            "dark",
+            "light",
+            "system"
+          ],
+          "description": "Switch the theme to dark or light."
+        },
+        "code-kanban.show-description": {
+          "title": "Code Kanban Show Description",
+          "type": "boolean",
+          "default": "true",
+          "description": "Card description is shown."
+        },
+        "code-kanban.show-task-list": {
+          "title": "Code Kanban Show Task List",
+          "type": "boolean",
+          "default": "true",
+          "description": "Card task list is shown."
+        },
+        "code-kanban.activity-bar-mode": {
+          "title": "Activity Bar Mode",
+          "type": "string",
+          "default": "shortcut",
+          "enum": [
+            "shortcut",
+            "panel"
+          ],
+          "enumDescriptions": [
+            "Activity-bar icon toggles .todo.kanban open/closed in the main editor (no sidebar shown).",
+            "Activity-bar icon opens a sidebar rendering the vertical compact board."
+          ],
+          "description": "Controls how the activity-bar icon behaves."
+        },
+        "code-kanban.default-lists": {
+          "title": "Default Lists",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "Backlog",
+            "To Do",
+            "Doing",
+            "Done"
+          ],
+          "description": "List/column titles used when creating a new kanban file."
+        },
+        "code-kanban.gitignore-todo": {
+          "title": "Add .todo.kanban to .gitignore on creation",
+          "type": "boolean",
+          "default": true,
+          "description": "When enabled (default), creating a new .todo.kanban also appends `*.kanban` to the workspace .gitignore so personal to-dos stay out of source control. Disable if you want to share the kanban file with the team via git."
+        },
+        "code-kanban.sidebar.show-labels": {
+          "title": "Sidebar Show Labels",
+          "type": "boolean",
+          "default": true,
+          "description": "Show card labels as pills in the panel-mode sidebar."
+        },
+        "code-kanban.sidebar.show-due-date": {
+          "title": "Sidebar Show Due Date",
+          "type": "boolean",
+          "default": true,
+          "description": "Show card due date in the panel-mode sidebar."
+        },
+        "code-kanban.sidebar.show-checkbox-count": {
+          "title": "Sidebar Show Checkbox Count",
+          "type": "boolean",
+          "default": true,
+          "description": "Show checklist tasks directly on sidebar work-item cards, with unchecked tasks first and clickable completion checkboxes."
+        },
+        "code-kanban.shortcut-mode.button-location": {
+          "title": "Shortcut Mode: Button Location",
+          "type": "string",
+          "default": "status-bar",
+          "enum": [
+            "status-bar",
+            "activity-bar"
+          ],
+          "enumDescriptions": [
+            "Show the toggle button in the status bar (bottom). Clean, no visible UI flash when clicked. Recommended.",
+            "Show the toggle button as an icon in the activity bar (left). Has a ~50ms visible 'bounce' when clicked (VSCode limitation â€” the sidebar briefly opens and closes)."
+          ],
+          "description": "Where to place the toggle button when `activity-bar-mode` is set to 'shortcut'. Does not affect panel mode (in panel mode the activity-bar icon is always shown because it hosts the sidebar view)."
+        },
+        "code-kanban.audit-history.entry-limit": {
+          "type": "integer",
+          "default": 1000,
+          "minimum": 1,
+          "scope": "window",
+          "title": "Audit History Entry Limit",
+          "description": "Maximum total Audit History entries retained across all boards in this workspace. The oldest entries are permanently removed when this limit is exceeded or lowered. Does not change the ten-move history stored on each work item."
+        },
+        "code-kanban.ado-url": {
+          "type": "string",
+          "default": "",
+          "scope": "window",
+          "title": "ADO URL",
+          "description": "URL prefix for ADO work item links. The work item number is appended exactly as entered; include any required trailing slash or query parameter. Leave empty to show the number without a link."
+        },
+        "code-kanban.new-ado-user-story-url": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "title": "New ADO User Story URL",
+          "description": "URL of the Azure DevOps new User Story page. The New ADO User Story button beside the work item's ADO number opens this URL in your browser. Supports User, Workspace, and folder settings."
+        },
+        "code-kanban.master-board": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "title": "Master Board File",
+          "description": "Path to the master .kanban file. Supports absolute paths, file URIs, ~/ paths, or paths relative to the first workspace folder. Use Code Kanban: Configure Master Board to choose a file."
+        },
+        "code-kanban.board-search.excluded-folders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            ".git",
+            "node_modules",
+            ".terraform",
+            ".venv",
+            "venv",
+            "__pycache__"
+          ],
+          "description": "Folder names skipped during recursive board discovery. Symbolic links are never followed."
+        },
+        "code-kanban.default-template": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "default": null,
+          "description": "Complete JSON board template copied for every new workspace, master, or custom board. Edit in settings.json. Must have lists, archive (lists and cards), and settings (labels), in the same format as a .kanban file. When null, default-lists is used. Invalid templates prevent creation without writing a file."
+        },
+        "code-kanban.window-title-bar-column": {
+          "type": "string",
+          "default": "",
+          "scope": "window",
+          "markdownDescription": "Prepend the sole work item in this column of the workspace main `.todo.kanban` board to the window title. Empty disables this feature. Column names are matched ignoring case and surrounding whitespace; duplicate matching columns or zero/multiple cards restore the original title. In multi-root workspaces, uses the first workspace folder. Updates only the workspace `window.title` override and restores its original format when inactive."
+        },
+        "code-kanban.reminder-snooze-minutes": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 10080,
+          "scope": "window",
+          "description": "Snooze duration in minutes for work-item reminders. Applies to countdown and date/time reminders."
+        },
+        "code-kanban.reminder-presentation": {
+          "type": "string",
+          "default": "alarm",
+          "enum": [
+            "alarm",
+            "notification"
+          ],
+          "enumDescriptions": [
+            "Persistent alarm panel with looping sound until snoozed or dismissed.",
+            "Standard quiet VS Code notification (previous behavior)."
+          ],
+          "description": "How due reminders are presented. Alarm mode keeps reminders unacknowledged until you respond."
+        },
+        "code-kanban.alarm-popup-dialog": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also show a native modal popup for each alarm. Cancel/Escape leaves the alarm active in the alarm panel."
+        },
+        "code-kanban.alarm-sound": {
+          "type": "string",
+          "default": "gentle-bell",
+          "enum": [
+            "gentle-bell",
+            "wind-chimes",
+            "soft-piano",
+            "woodblock",
+            "digital-pulse",
+            "warm-gong",
+            "rising-drops"
+          ],
+          "description": "Looping alarm sound. Run Code Kanban: Preview Alarm Sounds to listen and choose."
+        },
+        "code-kanban.alarm-volume": {
+          "type": "number",
+          "default": 35,
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Alarm volume from 0 (silent) to 100. The alarm panel also provides a Silence sound button without dismissing reminders."
+        },
+        "code-kanban.default-column": {
+          "type": "string",
+          "default": "",
+          "description": "Column name or ID for work items added from editor selections. Names ignore case and surrounding whitespace. Empty or unknown values use the first column."
+        },
+        "code-kanban.cloud-config": {
+          "type": "object",
+          "default": {},
+          "description": "Optional public Firebase client configuration override. Uses the Android app project by default. Never enter service-account credentials."
+        }
+      }
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "code-kanban.show-tasks",
+          "when": "view == code-kanban.panel-view",
+          "group": "navigation"
+        },
+        {
+          "command": "code-kanban.collapse-board-columns",
+          "when": "view == code-kanban.panel-view",
+          "group": "navigation@10"
+        },
+        {
+          "command": "code-kanban.collapse-cross-board-columns",
+          "when": "view == code-kanban.cross-board-view",
+          "group": "navigation@10"
+        },
+        {
+          "command": "code-kanban.global-reload",
+          "when": "view == code-kanban.panel-view || view == code-kanban.cross-board-view",
+          "group": "navigation@11"
+        },
+        {
+          "command": "code-kanban.new-ado-user-story",
+          "when": "view == code-kanban.panel-view",
+          "group": "navigation@9"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "code-kanban.create-folder-board",
+          "when": "explorerResourceIsFolder && !listMultiSelection",
+          "group": "navigation@20"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "code-kanban.create-folder-board",
+          "when": "false"
+        },
+        {
+          "command": "code-kanban.collapse-board-columns",
+          "when": "false"
+        },
+        {
+          "command": "code-kanban.collapse-cross-board-columns",
+          "when": "false"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "code-kanban.add-work-item-bookmark",
+          "when": "editorTextFocus",
+          "group": "navigation@90"
+        },
+        {
+          "command": "code-kanban.add-todos-as-bookmarks",
+          "when": "editorTextFocus",
+          "group": "navigation@91"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "build": "NODE_ENV=production webpack --mode production",
+    "watch": "NODE_ENV=development webpack --watch --mode development",
+    "package": "webpack --mode production --devtool hidden-source-map",
+    "lint": "xo --fix src/**/*.ts",
+    "test": "xo && vitest run",
+    "check:types": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig-kanban.json",
+    "test:unit": "vitest run"
+  },
+  "devDependencies": {
+    "@svgr/webpack": "^8.1.0",
+    "@testing-library/react": "^16.3.3",
+    "@trivago/prettier-plugin-sort-imports": "^6.0.2",
+    "@types/glob": "^9.0.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "25.x",
+    "@types/react": "^18.3.12",
+    "@types/react-beautiful-dnd": "^13.1.8",
+    "@types/react-dom": "^18.3.5",
+    "@types/react-linkify": "^1.0.4",
+    "@types/react-router-dom": "^5.3.3",
+    "@types/styled-components": "^5.1.36",
+    "@types/uuid": "^11.0.0",
+    "@types/vscode": "1.101.0",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "3.9.2",
+    "css-loader": "^7.1.4",
+    "glob": "^13.0.6",
+    "jsdom": "^26.1.0",
+    "prettier": "^3.8.4",
+    "style-loader": "^4.0.0",
+    "styled-components": "^6.4.3",
+    "ts-loader": "^9.6.1",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.8",
+    "webpack": "^5.107.2",
+    "webpack-cli": "^7.0.3",
+    "webpack-node-externals": "^3.0.0",
+    "xo": "^2.0.2"
+  },
+  "dependencies": {
+    "@mojotech/json-type-validation": "^3.1.0",
+    "date-fns": "^4.4.0",
+    "firebase": "12.19.0",
+    "fuse.js": "^7.4.2",
+    "jotai": "^2.20.1",
+    "jotai-optics": "^0.4.0",
+    "optics-ts": "^2.4.1",
+    "react": "^18.3.1",
+    "react-beautiful-dnd": "^13.1.1",
+    "react-dom": "^18.3.1",
+    "react-icons": "^5.5.0",
+    "react-indiana-drag-scroll": "^3.0.3-alpha",
+    "react-linkify": "^1.0.0-alpha",
+    "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.17.0",
+    "react-textarea-autosize": "^8.5.9",
+    "uuid": "^14.0.0"
+  },
+  "xo": {
+    "prettier": true,
+    "space": 2,
+    "ignores": [
+      "webpack.config.js",
+      "babel.config.js",
+      "src/vscode.ts",
+      "src/extension.ts"
+    ],
+    "rules": {
+      "max-params": "off",
+      "import-x/extensions": "off",
+      "@typescript-eslint/no-unsafe-return": "off",
+      "@typescript-eslint/no-unsafe-call": "off",
+      "@typescript-eslint/no-unsafe-assignment": "off",
+      "@typescript-eslint/no-unsafe-argument": "off",
+      "no-bitwise": "off",
+      "@typescript-eslint/consistent-type-definitions": "off",
+      "unicorn/prefer-string-replace-all": "off",
+      "n/file-extension-in-import": "off",
+      "@typescript-eslint/naming-convention": [
+        "error",
+        {
+          "selector": "objectLiteralProperty",
+          "format": []
+        },
+        {
+          "selector": "default",
+          "format": [
+            "camelCase"
+          ],
+          "leadingUnderscore": "allow",
+          "trailingUnderscore": "allow"
+        },
+        {
+          "selector": "import",
+          "format": [
+            "camelCase",
+            "PascalCase"
+          ]
+        },
+        {
+          "selector": "variable",
+          "format": [
+            "camelCase",
+            "UPPER_CASE",
+            "PascalCase"
+          ],
+          "leadingUnderscore": "allow",
+          "trailingUnderscore": "allow"
+        },
+        {
+          "selector": "typeLike",
+          "format": [
+            "PascalCase"
+          ]
+        }
+      ],
+      "unicorn/prevent-abbreviations": [
+        "error",
+        {
+          "extendDefaultReplacements": false,
+          "replacements": {
+            "e": {
+              "event": false
+            },
+            "Props": false
+          }
+        }
+      ],
+      "unicorn/filename-case": [
+        "error",
+        {
+          "cases": {
+            "camelCase": true,
+            "pascalCase": true
+          }
+        }
+      ]
+    }
+  }
+}

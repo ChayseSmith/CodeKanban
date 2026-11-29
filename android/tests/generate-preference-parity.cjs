@@ -1,7 +1,7 @@
 // Run at repository root after installing the VS Code extension's dependencies.
 const fs=require('node:fs'),path=require('node:path');const root=path.resolve(__dirname,'../..');
-const ts=require(path.join(root,'code-kanban/node_modules/typescript'));const moduleValue={exports:{}};
-const compiled=ts.transpileModule(fs.readFileSync(path.join(root,'code-kanban/src/userPreference.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+const ts=require(path.join(root,'vscode/node_modules/typescript'));const moduleValue={exports:{}};
+const compiled=ts.transpileModule(fs.readFileSync(path.join(root,'vscode/src/userPreference.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
 new Function('require','module','exports',compiled)(()=>({}),moduleValue,moduleValue.exports);
 const make=(id,rank=0)=>({boardId:'board',listId:'column',cardId:id,title:id,column:'To Do',rank});
 (async()=>{const cases=[];async function add(name,items,order,additions=[]){const pairs=[];const result=await moduleValue.exports.rankPreferences(items,async(a,b)=>{pairs.push([a.cardId,b.cardId]);return order.indexOf(a.cardId)<order.indexOf(b.cardId)?a:b;},additions);cases.push({name,items,additions,order,pairs,expected:Object.fromEntries([...result].map(([item,rank])=>[item.cardId,rank]))});}

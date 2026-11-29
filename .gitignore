@@ -12,3 +12,6 @@
 
 /gha-creds-*.json
 __pycache__/
+
+# Legacy nested checkout; canonical extension source is vscode/.
+/code-kanban/

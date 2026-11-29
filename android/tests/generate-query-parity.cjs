@@ -1,8 +1,8 @@
 // Regenerate from the checked-in VS Code implementation after installing its dependencies.
 // Run from repository root: node android/tests/generate-query-parity.cjs
 const fs=require('node:fs'),path=require('node:path');
-const root=path.resolve(__dirname,'../..');const ts=require(path.join(root,'code-kanban/node_modules/typescript'));
-const modules={};function source(name){if(modules[name])return modules[name].exports;const module={exports:{}};modules[name]=module;const compiled=ts.transpileModule(fs.readFileSync(path.join(root,'code-kanban/src/kanban',name+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;new Function('require','module','exports',compiled)(ref=>source(ref.replace('./','')),module,module.exports);return module.exports;}
+const root=path.resolve(__dirname,'../..');const ts=require(path.join(root,'vscode/node_modules/typescript'));
+const modules={};function source(name){if(modules[name])return modules[name].exports;const module={exports:{}};modules[name]=module;const compiled=ts.transpileModule(fs.readFileSync(path.join(root,'vscode/src/kanban',name+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;new Function('require','module','exports',compiled)(ref=>source(ref.replace('./','')),module,module.exports);return module.exports;}
 const engine=source('workItemQuery');const now=Date.parse('2026-11-28T12:00:00Z');Date.now=()=>now;
 const card=(id,title,extra={})=>({id,title,description:'',labels:[],checkboxes:[],comments:[],...extra});
 const rows=[

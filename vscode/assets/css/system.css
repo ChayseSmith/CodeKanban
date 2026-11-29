@@ -1,0 +1,37 @@
+:root {
+  --list-width: 272px;
+  --header-height: 56px;
+  --border-radius: 0.25rem;
+
+  --shadow-sm: 0px 1px 2px 0px rgba(0, 0, 0, 0.05);
+
+  --font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    sans-serif;
+
+  /* Canvas + columns + cards — pull from VSCode theme variables */
+  --main-background-color: var(--vscode-editor-background);
+  --primary-background-color: var(--vscode-sideBar-background);
+  /* Cards: prefer input-background which is usually distinct from sideBar.
+     Falls back to editorWidget-background then a sensible default. */
+  --secondary-background-color: var(--vscode-input-background, var(--vscode-editorWidget-background));
+  --card-background-color: var(--vscode-input-background, var(--vscode-editorWidget-background));
+  --list-background-color: var(--vscode-sideBar-background);
+
+  --text-color: var(--vscode-foreground);
+  --light-text-color: var(--vscode-foreground);
+  --secondary-text-color: var(--vscode-descriptionForeground);
+  --main-color: var(--vscode-foreground);
+  --selected-color: var(--vscode-list-activeSelectionBackground);
+  --hover-color: var(--vscode-list-hoverBackground);
+
+  /* Palette B accents — kept constant across light/dark since they're brand-driven */
+  --primary-color: #3b82f6;
+  --danger-color: #dc2626;
+  --warning-color: #f59e0b;
+  --success-color: #84cc16;
+  --header-color: var(--vscode-titleBar-activeBackground);
+
+  --button-color: var(--vscode-button-secondaryBackground, #f3f4f6);
+  --button-text-color: #ffffff;
+  --form-border-color: var(--vscode-panel-border);
+}

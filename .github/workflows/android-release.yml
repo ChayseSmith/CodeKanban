@@ -90,6 +90,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Build and test VS Code extension
+        working-directory: vscode
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check:types
+          npm run test:unit
+          npm version "0.3.$GITHUB_RUN_NUMBER" --no-git-tag-version
+          npx vsce package --no-dependencies --no-yarn --out ../release-output/code-kanban.vsix
       - name: Set up Java for Firestore emulator
         uses: actions/setup-java@v4
         with:
@@ -103,7 +113,7 @@ jobs:
           set -euo pipefail
           python3 -m unittest discover -s firebase -p 'test_deploy_rules.py'
           npm install --prefix "$RUNNER_TEMP/firebase-rules-tests" --no-audit --no-fund firebase-tools@15.37.0 firebase@12.19.0 @firebase/rules-unit-testing@5.0.2
-          node "$RUNNER_TEMP/firebase-rules-tests/node_modules/firebase-tools/lib/bin/firebase.js" emulators:exec --only firestore --project demo-kanban-sync "node firebase/rules.test.cjs"
+          node "$RUNNER_TEMP/firebase-rules-tests/node_modules/firebase-tools/lib/bin/firebase.js" emulators:exec --only firestore,auth --project demo-kanban-sync "node firebase/rules.test.cjs && node vscode/node_modules/vitest/vitest.mjs run --root vscode src/tests/cloudIntegration.test.ts --maxWorkers 1"
       - name: Validate optional Firebase deployment configuration
         id: firebase-config
         shell: bash
@@ -156,6 +166,7 @@ jobs:
           path: |
             release-output/code-kanban.apk
             release-output/update.json
+            release-output/code-kanban.vsix
           if-no-files-found: error
       - name: Publish public GitHub release
         shell: bash
@@ -165,10 +176,10 @@ jobs:
           set -euo pipefail
           flags=(--latest=false)
           if [[ "$RELEASE_CHANNEL" == stable ]]; then flags=(--latest); else flags+=(--prerelease); fi
-          gh release create "android-$VERSION_CODE" release-output/code-kanban.apk release-output/update.json \
+          gh release create "android-$VERSION_CODE" release-output/code-kanban.apk release-output/update.json release-output/code-kanban.vsix \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Code Kanban Android build $VERSION_CODE" \
-            --notes "Signed Android $RELEASE_CHANNEL build $VERSION_CODE." "${flags[@]}"
+            --notes "Signed Android $RELEASE_CHANNEL build $VERSION_CODE and VS Code extension with Firebase cloud sync." "${flags[@]}"
           channel_tag="android-$RELEASE_CHANNEL"
           if ! gh release view "$channel_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$channel_tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Android $RELEASE_CHANNEL update feed" --notes "Update metadata for the $RELEASE_CHANNEL channel." --prerelease --latest=false

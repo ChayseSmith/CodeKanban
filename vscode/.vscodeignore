@@ -1,0 +1,23 @@
+.vscode/**
+.vscode-test/**
+out/**
+node_modules/**
+src/**
+.gitignore
+.yarnrc
+vsc-extension-quickstart.md
+**/tsconfig.json
+**/.eslintrc.json
+**/*.map
+**/*.ts
+
+# Dev tooling and CI — not needed at runtime
+.claude/**
+.github/**
+.tool-versions
+tsconfig*.json
+webpack.config.js
+babel.config.js
+.editorconfig
+.prettierrc*
+*.vsix

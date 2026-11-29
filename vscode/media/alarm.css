@@ -1,0 +1,81 @@
+body {
+  overflow: auto;
+  background: var(--main-background-color);
+  color: var(--text-color);
+}
+main {
+  max-width: 640px;
+  margin: 48px auto;
+  padding: 24px;
+}
+.bell {
+  font-size: 2rem;
+  color: var(--primary-color);
+}
+h1 {
+  font-size: 1.6rem;
+  margin: 12px 0;
+}
+h2 {
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+  margin: 0 0 8px;
+}
+p {
+  color: var(--secondary-text-color);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+article,
+.sound-controls {
+  background: var(--card-background-color);
+  border: 1px solid var(--form-border-color);
+  border-radius: var(--border-radius);
+  padding: 18px;
+  margin-top: 16px;
+}
+.actions,
+.sound-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+article .actions {
+  margin-top: 16px;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+button,
+select {
+  color: var(--text-color);
+  background: var(--button-color);
+  border: 1px solid var(--form-border-color);
+  border-radius: var(--border-radius);
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+button:hover,
+select:hover {
+  border-color: var(--primary-color);
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+}
+input {
+  accent-color: var(--primary-color);
+}
+#audio-status {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+}
