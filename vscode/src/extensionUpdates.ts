@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import * as vscode from 'vscode';
 
 const releases = 'https://github.com/ChayseSmith/CodeKanban/releases/download';
-const feedUrl = releases + '/android-beta/vscode-update.json';
+const feedUrl = releases + '/android-beta/vscode-chaysesmith-update.json';
 
 function versionParts(version: string) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Invalid extension version.');

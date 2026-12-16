@@ -198,9 +198,9 @@ jobs:
               'tag': 'android-' + os.environ['VERSION_CODE'],
               'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
           }
-          Path('release-output/vscode-update.json').write_text(json.dumps(manifest) + '\n', encoding='utf-8')
+          Path('release-output/vscode-chaysesmith-update.json').write_text(json.dumps(manifest) + '\n', encoding='utf-8')
           PY
-            gh release upload "$channel_tag" release-output/vscode-update.json --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$channel_tag" release-output/vscode-chaysesmith-update.json --repo "$GITHUB_REPOSITORY" --clobber
           fi
           # Move channel tags only after the signed APK and feed are published.
           # Keep android-stable for installed apps; android is the public stable alias.

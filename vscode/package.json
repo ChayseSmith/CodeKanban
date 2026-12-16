@@ -1,11 +1,11 @@
 {
   "name": "code-kanban",
-  "displayName": "Code Kanban Boards",
+  "displayName": "Code Kanban by Chayse Smith",
   "description": "Lightweight kanban boards for your projects, embedded in VSCode.",
   "version": "0.3.0",
   "author": "Chayse Smith",
   "license": "MIT",
-  "publisher": "marcover9000",
+  "publisher": "chaysesmith",
   "icon": "assets/icon.png",
   "galleryBanner": {
     "color": "#0F172A",
@@ -50,7 +50,7 @@
     "customEditors": [
       {
         "viewType": "code-kanban.edit",
-        "displayName": "Code Kanban Boards",
+        "displayName": "Code Kanban by Chayse Smith",
         "selector": [
           {
             "filenamePattern": "*.kanban"

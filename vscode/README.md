@@ -2,16 +2,12 @@
 
 This repository adds real-time Firebase cloud boards, shared boards, and **Migrate to cloud** to the existing extension. See [Cloud sync setup and limitations](CLOUD_SYNC.md). Local file boards continue to work.
 
-# Code Kanban Boards
+# Code Kanban by Chayse Smith
 
 Select lines in a text editor and run **Code Kanban: Add Selection as Work Items** (`Ctrl+Alt+Shift+W`) or **Code Kanban: Add Selection as Tasks in a Work Item** (`Ctrl+Alt+Shift+T`). On macOS, use Command instead of Ctrl. Both shortcuts can be changed in Keyboard Shortcuts. Blank lines are skipped and surrounding whitespace is trimmed.
 
 Selections are added to the board currently selected in the Board pane, including master and downstream boards. Set `code-kanban.default-column` to a column name or ID; an empty or unmatched value uses the first column. The tasks command prompts for a work item title with the local timestamp (`MM-DD-YY HH:mm:ss`) fully selected for replacement. Cancel to leave the board unchanged.
 
-[![VSCode Marketplace](https://img.shields.io/visual-studio-marketplace/v/marcover9000.code-kanban?label=VSCode%20Marketplace&color=007ACC)](https://marketplace.visualstudio.com/items?itemName=marcover9000.code-kanban)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/marcover9000.code-kanban?label=installs&color=007ACC)](https://marketplace.visualstudio.com/items?itemName=marcover9000.code-kanban)
-[![Open VSX](https://img.shields.io/open-vsx/v/marcover9000/code-kanban?label=Open%20VSX&color=A41E11)](https://open-vsx.org/extension/marcover9000/code-kanban)
-[![Open VSX Downloads](https://img.shields.io/open-vsx/dt/marcover9000/code-kanban?label=downloads&color=A41E11)](https://open-vsx.org/extension/marcover9000/code-kanban)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > Simple, hackable kanban for VSCode.
@@ -24,7 +20,7 @@ Personal to-do boards that live alongside your code. Toggle them open with one k
 
 ## Why
 
-- **No accounts, no sync, no service.** Boards are plain JSON files in your workspace.
+- **Local and cloud boards.** Keep boards as JSON files in your workspace or sync them across VS Code and Android.
 - **Two modes for two moods.** A keyboard-driven toggle when you just want to capture a thought, or a sidebar panel when you want the board next to your code while you work.
 - **Customisable, not bloated.** Per-column colours, configurable default lists, configurable card density. Settings, not menus.
 - **Native VSCode look.** Follows your theme (light, dark, system) and reuses VSCode tokens for surfaces and text.
@@ -161,24 +157,11 @@ Pick `light`, `dark`, or `system`. In `system` the kanban canvas pulls from your
 
 ## Install
 
-Code Kanban Boards is published to both extension galleries, so it works in VSCode, VSCodium, Code OSS, Cursor and any editor that pulls from Open VSX.
+1. Download `code-kanban-<version>.vsix` from a versioned [GitHub release](https://github.com/ChayseSmith/CodeKanban/releases).
+2. In VS Code, run **Extensions: Install from VSIX…**, select the file, and reload.
+3. If you previously installed `marcover9000.code-kanban`, disable that copy to avoid duplicate commands and board editors. The fork installs as `chaysesmith.code-kanban`. Your local `.kanban` files can be opened in the fork. Sign in again for cloud boards.
 
-| Editor | Gallery | Link |
-|---|---|---|
-| VSCode (official Microsoft build) | Visual Studio Marketplace | [marketplace.visualstudio.com](https://marketplace.visualstudio.com/items?itemName=marcover9000.code-kanban) |
-| VSCodium / Code OSS / Cursor / Theia / Gitpod | Open VSX | [open-vsx.org](https://open-vsx.org/extension/marcover9000/code-kanban) |
-
-From inside your editor:
-
-1. Open Extensions (`Ctrl+Shift+X`)
-2. Search for **Code Kanban Boards**
-3. Install
-
-From the command line:
-
-```bash
-code --install-extension marcover9000.code-kanban
-```
+To update the fork, click **Kanban Update** in the status bar or run **Code Kanban: Check for Updates**. The extension installs the newest available beta build from GitHub and prompts you to reload.
 
 ## Quick start
 
@@ -254,8 +237,8 @@ Boards are `.kanban` files — plain JSON. Easy to diff, version-control, share,
 Prerequisites: Node.js 22+, VSCode 1.101+.
 
 ```bash
-git clone https://github.com/marcover9000/code-kanban.git
-cd code-kanban
+git clone https://github.com/ChayseSmith/CodeKanban.git
+cd CodeKanban/vscode
 npm install
 npm run watch       # webpack watch mode
 ```
@@ -272,7 +255,7 @@ npm test            # xo + vitest
 
 ## Contributing
 
-Issues and PRs welcome at [marcover9000/code-kanban](https://github.com/marcover9000/code-kanban/issues).
+Issues and pull requests are welcome at [ChayseSmith/CodeKanban](https://github.com/ChayseSmith/CodeKanban/issues).
 
 If you're proposing a UX change, screenshots of before/after help a lot.
 
@@ -291,7 +274,7 @@ Loose collection of ideas, not commitments:
 
 MIT — see [LICENSE](LICENSE).
 
-Originally based on [harehare/portable-kanban](https://github.com/harehare/portable-kanban) (also MIT). The codebase has since been substantially rewritten — Activity-bar entry points, sidebar panel mode, palette refresh, EditCard polish, configurable defaults — and is now maintained independently as Code Kanban Boards.
+Maintained by Chayse Smith. This extension is a fork of [marcover9000/code-kanban](https://github.com/marcover9000/code-kanban), which was based on [harehare/portable-kanban](https://github.com/harehare/portable-kanban). See the [MIT license](LICENSE).
 
 ### Sidebar search and task overview (0.2.8)
 
