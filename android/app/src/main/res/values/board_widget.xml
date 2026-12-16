@@ -1,0 +1,15 @@
+<resources>
+    <string name="board_widget_name">Code Kanban board</string>
+    <string name="board_widget_configure">Configure widget</string>
+    <string name="board_widget_choose">Choose a board</string>
+    <string name="board_widget_unavailable">Board or column unavailable. Tap the gear to configure.</string>
+    <string name="board_widget_empty">No columns to show</string>
+    <string name="board_widget_no_items">No work items</string>
+    <string name="board_widget_all_columns">All columns</string>
+    <string name="board_widget_select_column">Choose what to show</string>
+    <string name="board_widget_no_boards">Create or sync a board in Code Kanban first.</string>
+    <string name="board_widget_view_as">End the viewing session in Code Kanban to open this work item.</string>
+    <string name="board_widget_item_missing">This work item is no longer available.</string>
+    <string name="board_widget_editor_open">Close the open work-item editor first.</string>
+    <string name="board_widget_column_count">%1$s (%2$d)</string>
+</resources>

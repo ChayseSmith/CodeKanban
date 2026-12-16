@@ -25,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity implements CloudSync.Host, CloudSharing.Host, DeveloperAccess.Host, AccountSettings.Host, UserPreferenceDialog.Host {
+    private AlertDialog currentCardEditor;
     private UserPreferenceDialog preferenceRanking;
     private AccountSettings accountSettings;private boolean applyingAccountSettings;
     private DeveloperAccess developerAccess;private boolean developerExpanded,developerUiDirty;private AlertDialog developerInviteDialog;
@@ -82,11 +83,35 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         if(ViewAs.active()){try{if(!boardsFile().exists()){data=ViewAs.seed();String theme=data.optString("themeMode","device"),channel=data.optString("releaseChannel","stable");getPreferences(MODE_PRIVATE).edit().putString("themeMode",theme).apply();getSharedPreferences("app_updates",MODE_PRIVATE).edit().putString("channel",channel).apply();try(FileOutputStream out=new FileOutputStream(boardsFile())){out.write(data.toString().getBytes(StandardCharsets.UTF_8));}if(!theme.equals(themeMode()))throw new IOException("Could not initialize viewed settings");}}catch(Exception e){resetCloud();ViewAs.end();recreate();return;}}
         load();if(data!=null)try{automationBaseline=BoardTemplate.copy(data);}catch(JSONException e){error("Could not initialize automations",e.getMessage());}migrateLegacyReminders();if(data!=null)try{if(ReminderSubscriptions.prepare(this,data,false))save();}catch(JSONException e){error("Could not initialize reminder subscriptions",e.getMessage());}if(getIntent().getBooleanExtra("settingsOpen",false)){tab="settings";getIntent().removeExtra("settingsOpen");}cloudSync=CloudSync.get(this);sharing=CloudSharing.get(this);developerAccess=DeveloperAccess.get(this);accountSettings=new AccountSettings(this);preferenceRanking=new UserPreferenceDialog(this,this);ViewAs.onRevoked(message->{endViewing(true);Toast.makeText(this,message,Toast.LENGTH_LONG).show();});show();openReminder(getIntent());
     }
-    @Override protected void onResume(){super.onResume();ViewAs.register();if(accountSettings!=null)accountSettings.attach();if(developerAccess!=null)developerAccess.attach(this);if(cloudSync!=null&&data!=null)cloudSync.attach(this);if(sharing!=null&&data!=null)sharing.attach(this);UpdateManager.attach(this);updateHandler.removeCallbacks(betaUpdateCheck);updateHandler.postDelayed(betaUpdateCheck,UpdatePolling.INTERVAL);updateHandler.removeCallbacks(automationTick);updateHandler.postDelayed(automationTick,60_000);evaluateAutomations();syncReminders();if(ViewAs.active()&&!ViewAs.guest()&&cloudSync!=null&&!cloudSync.linked()&&!cloudSync.busy())cloudSync.link(ViewAs.uploadOnConnect());UpdateManager updates=new UpdateManager(this);boolean pending=updates.resumePending();if(skipNextUpdateCheck)skipNextUpdateCheck=false;else if(!pending&&data!=null)updates.checkOnResume();}
+    @Override protected void onResume(){super.onResume();ViewAs.register();if(accountSettings!=null)accountSettings.attach();if(developerAccess!=null)developerAccess.attach(this);if(cloudSync!=null&&data!=null)cloudSync.attach(this);if(sharing!=null&&data!=null)sharing.attach(this);UpdateManager.attach(this);updateHandler.removeCallbacks(betaUpdateCheck);updateHandler.postDelayed(betaUpdateCheck,UpdatePolling.INTERVAL);updateHandler.removeCallbacks(automationTick);updateHandler.postDelayed(automationTick,60_000);evaluateAutomations();syncReminders();if(ViewAs.active()&&!ViewAs.guest()&&cloudSync!=null&&!cloudSync.linked()&&!cloudSync.busy())cloudSync.link(ViewAs.uploadOnConnect());openWidgetItem(getIntent());UpdateManager updates=new UpdateManager(this);boolean pending=updates.resumePending();if(skipNextUpdateCheck)skipNextUpdateCheck=false;else if(!pending&&data!=null)updates.checkOnResume();}
     @Override protected void onStop(){if(preferenceRanking!=null)preferenceRanking.suspend();if(accountSettings!=null)accountSettings.detach();if(developerAccess!=null)developerAccess.detach(this);if(sharing!=null)sharing.detach(this);if(cloudSync!=null)cloudSync.detach(this);updateHandler.removeCallbacks(automationTick);updateHandler.removeCallbacks(betaUpdateCheck);UpdateManager.detach(this);super.onStop();}
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==2001)syncReminders();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent!=null&&"com.battlemanson.codekanban.OPEN_REMINDER".equals(intent.getAction()))skipNextUpdateCheck=true;openReminder(intent);}
     private void openReminder(Intent intent){if(intent!=null&&ReminderSubscriptions.OPEN.equals(intent.getAction())){tab="reminders";show();intent.setAction(null);return;}if(intent==null||!"com.battlemanson.codekanban.OPEN_REMINDER".equals(intent.getAction())||data==null)return;String boardId=intent.getStringExtra("boardId"),id=intent.getStringExtra("cardId");if(boardId!=null&&id!=null){JSONObject b=find(array(data,"boards"),boardId);if(b!=null)revealCard(b,id);}intent.setAction(null);}
+    private void openWidgetItem(Intent intent) {
+        if (intent == null || !BoardWidget.OPEN_ITEM.equals(intent.getAction())) return;
+        intent.setAction(null);
+        skipNextUpdateCheck = true;
+        if (ViewAs.active() || data == null) return;
+        String boardId = intent.getStringExtra(BoardWidget.BOARD);
+        String cardId = intent.getStringExtra(BoardWidget.ITEM);
+        if (boardId == null || cardId == null) return;
+        JSONObject board = find(array(data, "boards"), boardId);
+        try {
+            WorkItemRelations.Entry entry = board == null ? null : WorkItemRelations.find(board, cardId);
+            if (entry == null) {
+                Toast.makeText(this, R.string.board_widget_item_missing, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (currentCardEditor != null && currentCardEditor.isShowing()) {
+                Toast.makeText(this, R.string.board_widget_editor_open, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            editCard(board, entry.column, entry.card);
+        } catch (JSONException error) {
+            error("Could not open work item", error.getMessage());
+        }
+    }
     private void syncReminders(){if(ViewAs.active())return;try{ReminderScheduler.sync(this,data);if(data!=null)ReminderSubscriptions.discover(this,data);}catch(Exception e){android.util.Log.e("CodeKanbanReminder","Could not schedule reminders",e);}}
     private void load(){
         android.util.AtomicFile file=new android.util.AtomicFile(boardsFile());
@@ -107,7 +132,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             out=file.startWrite();out.write(draft.toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);out=null;
             AutomationEngine.adopt(data,draft);automationBaseline=baseline;
         }catch(Exception e){if(out!=null)file.failWrite(out);Toast.makeText(this,"Could not save: "+e.getMessage(),Toast.LENGTH_LONG).show();return false;}finally{pendingButtonEvent=null;pendingSwipe=null;}
-        if(!ViewAs.active())queueBackup();syncReminders();if(accountSettings!=null&&!applyingAccountSettings)accountSettings.localSaved();if(cloudSync!=null&&!applyingCloud)cloudSync.localSaved(data);if(sharing!=null&&!applyingCloud)sharing.localSaved(data);return true;
+        if(!ViewAs.active()){queueBackup();BoardWidget.refresh(this, array(data, "boards"));}syncReminders();if(accountSettings!=null&&!applyingAccountSettings)accountSettings.localSaved();if(cloudSync!=null&&!applyingCloud)cloudSync.localSaved(data);if(sharing!=null&&!applyingCloud)sharing.localSaved(data);return true;
     }
     private void evaluateAutomations(){
         if(data==null||automationBaseline==null)return;
@@ -901,7 +926,22 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         EditText comments=field(commentSection,"Comments (one per line)",card.optString("commentsText"),true);
 
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Work item").setView(sc).setNegativeButton("Cancel",(d,w)->show()).setNeutralButton("More",null).setPositiveButton("Save",null).create();sc.setTag(dialog);
+        currentCardEditor = dialog;
+        dialog.setOnDismissListener(d -> {
+            if (currentCardEditor == dialog) currentCardEditor = null;
+        });
         java.util.function.BooleanSupplier saveDraft=()->{String value=title.getText().toString().trim();if(value.isEmpty()){title.setError("Required");title.requestFocus();return false;}
+            JSONObject liveBoard = find(array(data, "boards"), b.optString("id"));
+            try {
+                WorkItemRelations.Entry live = liveBoard == null ? null : WorkItemRelations.find(liveBoard, card.optString("id"));
+                if (live == null || live.card != card) {
+                    error("Work item changed", "Close and reopen the work item to edit the latest version.");
+                    return false;
+                }
+            } catch (JSONException error) {
+                error("Could not save work item", error.getMessage());
+                return false;
+            }
             JSONObject previous;try{previous=new JSONObject(card.toString());}catch(JSONException e){error("Could not save work item",e.getMessage());return false;}
             put(card,"tasks",tasks);put(card,"reminders",reminders);put(card,"title",value);put(card,"description",desc.getText().toString());put(card,"labels",labels.getText().toString());put(card,"due",due.getText().toString());put(card,"points",points.getText().toString());put(card,"priority",priority.getText().toString());put(card,"difficulty",difficulty.getText().toString());put(card,"ado",ado.getText().toString());put(card,"sm",sm.getText().toString());put(card,"commentsText",comments.getText().toString());
             if(save())return true;restoreObject(card,previous);return false;

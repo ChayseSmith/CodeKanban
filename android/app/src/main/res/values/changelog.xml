@@ -4,6 +4,7 @@
     <string name="changelog_title">Changelog · Build %1$d</string>
     <!-- Add dated, user-facing Android changes at the top. These notes ship with each build. -->
     <string name="changelog_entries"><b>December 16, 2026</b>\n
+        • Add a resizable home-screen widget for a board or column. Tap a column to collapse it or tap a work item to edit it.\n
         • Archive work items to hide them from the board while keeping their history. Open Archive from the board menu to view and restore them.\n
         • Trigger work-item automations by swiping a card left or right.\n
         • Read release notes in Settings → Updates → Changelog.\n\n

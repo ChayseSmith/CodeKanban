@@ -1,0 +1,52 @@
+package com.battlemanson.codekanban;
+
+import android.app.Activity;
+import android.appwidget.AppWidgetManager;
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.util.Set;
+
+public final class BoardWidgetActionActivity extends Activity {
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        handle(getIntent());
+        finish();
+    }
+
+    private void handle(Intent click) {
+        int id = click.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+        if (!BoardWidget.isWidget(this, id)) return;
+        String boardId = BoardWidget.boardId(this, id);
+        String selectedColumn = BoardWidget.columnId(this, id);
+        String columnId = click.getStringExtra(BoardWidget.COLUMN);
+        if (boardId.isEmpty() || !boardId.equals(click.getStringExtra(BoardWidget.BOARD))
+                || columnId == null || (!selectedColumn.isEmpty() && !selectedColumn.equals(columnId))) return;
+        JSONObject board = BoardWidget.find(BoardWidget.boards(this), boardId);
+        JSONObject column = BoardWidget.find(BoardWidget.array(board, "columns"), columnId);
+        if (column == null) return;
+
+        String cardId = click.getStringExtra(BoardWidget.ITEM);
+        if (cardId == null) {
+            Set<String> collapsed = BoardWidget.collapsed(this, id);
+            if (!collapsed.remove(columnId)) collapsed.add(columnId);
+            BoardWidget.settings(this).edit().putStringSet(id + ":collapsed", collapsed).apply();
+            AppWidgetManager.getInstance(this).notifyAppWidgetViewDataChanged(id, R.id.widget_rows);
+            return;
+        }
+        if (ViewAs.active()) {
+            Toast.makeText(this, R.string.board_widget_view_as, Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (BoardWidget.find(BoardWidget.array(column, "cards"), cardId) == null) {
+            Toast.makeText(this, R.string.board_widget_item_missing, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        startActivity(new Intent(this, MainActivity.class).setAction(BoardWidget.OPEN_ITEM)
+                .putExtra(BoardWidget.BOARD, boardId).putExtra(BoardWidget.ITEM, cardId)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+    }
+}
