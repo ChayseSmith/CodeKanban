@@ -110,6 +110,36 @@ describe('Android-compatible cloud data', () => {
     expect(restored.columns[0].cards[0].reminders[0].soundUri).toBe('content://alarm');
     expect(restored.columns[0].cards[0].buttons).toEqual(board.columns[0].cards[0].buttons);
   });
+  it('projects a mobile archive and restores the same native work item', () => {
+    const board = native();
+    const card = board.columns[0].cards.pop()!;
+    const archived = {
+      ...board,
+      vscodeArchivedNative: {
+        one: {
+          card: { ...card, archiveHistory: [{ action: 'Archived', at: 123 }] },
+          column: 'todo',
+          projectNative: true,
+        },
+      },
+      templateData: {
+        ...board.templateData,
+        archive: { lists: [], cards: [{ id: 'one', listId: 'todo', title: 'First' }] },
+      },
+    };
+    const source = toExtension(decode(encode(archived))[0]);
+    expect(source.lists[0].cards).toEqual([]);
+    expect(source.archive.cards[0]).toMatchObject({ id: 'one', listId: 'todo', description: 'Description' });
+    source.lists[0].cards.push(source.archive.cards.pop());
+    const restored = fromExtension(source, archived, 'desktop', 456);
+    expect(restored.vscodeArchivedNative).toBeUndefined();
+    expect(restored.columns[0].cards[0]).toMatchObject({
+      id: 'one',
+      createdAt: 100,
+      buttons: card.buttons,
+      archiveHistory: [{ action: 'Archived', at: 123 }, { action: 'Restored', at: 456 }],
+    });
+  });
   it('never rewrites an untouched second item while editing the first', () => {
     const board = native();
     board.columns[0].cards.push({ ...board.columns[0].cards[0], id: 'two' });

@@ -89,7 +89,7 @@ export function toExtension(board: Json): Json {
   const source = clone(board.templateData ?? {});
   const settings = source.settings ?? { labels: [] };
   const known = settings.labels ?? [];
-  source.lists = (board.columns ?? []).map((column: Json) => ({
+  const projectColumn = (column: Json) => ({
     ...clone(column.templateData ?? {}),
     id: column.id,
     title: column.name,
@@ -148,8 +148,15 @@ export function toExtension(board: Json): Json {
         }));
       return result;
     }),
-  }));
+  });
+  source.lists = (board.columns ?? []).map(projectColumn);
   source.archive ??= { lists: [], cards: [] };
+  source.archive.cards = (source.archive.cards ?? []).map((item: Json) => {
+    const saved = board.vscodeArchivedNative?.[item.id];
+    return saved?.projectNative
+      ? projectColumn({ id: item.listId, cards: [saved.card] }).cards[0]
+      : item;
+  });
   source.settings = settings;
   return source;
 }
@@ -307,14 +314,29 @@ export function fromExtension(source: Json, previous: Json, device: string, stam
         card.createdAt ??= stamp;
         card.columnEnteredAt ??= stamp;
       } else if (prior.column !== list.id) card.columnEnteredAt = stamp;
+      if (previous.vscodeArchivedNative?.[item.id])
+        card.archiveHistory = [...(card.archiveHistory ?? []), { action: 'Restored', at: stamp }];
       return card;
     });
     return column;
   });
   const archive: Json = {};
+  const projectedArchive = new Map<string, Json>(
+    projection.archive.cards.map((item: Json) => [item.id, item])
+  );
   for (const item of source.archive?.cards ?? []) {
     const saved = oldCards.get(item.id) ?? previous.vscodeArchivedNative?.[item.id];
-    if (saved) archive[item.id] = clone(saved);
+    if (!saved) continue;
+    archive[item.id] = clone(saved);
+    if (oldCards.has(item.id)) {
+      const card = archive[item.id].card;
+      card.archiveHistory = [...(card.archiveHistory ?? []), { action: 'Archived', at: stamp }];
+    }
+    if (
+      saved.projectNative &&
+      canonical(comparable(item)) !== canonical(comparable(projectedArchive.get(item.id) ?? {}))
+    )
+      delete archive[item.id].projectNative;
   }
   if (Object.keys(archive).length) board.vscodeArchivedNative = archive;
   else delete board.vscodeArchivedNative;

@@ -405,13 +405,17 @@ export const archiveCard = (kanban: Kanban, list: List, card: Card): Kanban => {
 };
 
 export const restoreCard = (kanban: Kanban, card: Card): Kanban => {
+  const destination = kanban.lists.find((list) => list.id === card.listId) ?? kanban.lists[0];
+  if (!destination) return kanban;
   return {
     ...kanban,
     archive: {
       ...kanban.archive,
       cards: kanban.archive.cards.filter((a) => a.id !== card.id),
     },
-    lists: kanban.lists.map((l) => (l.id === card.listId ? { ...l, cards: [...l.cards, card] } : l)),
+    lists: kanban.lists.map((list) =>
+      list.id === destination.id ? { ...list, cards: [...list.cards, { ...card, listId: destination.id }] } : list
+    ),
   };
 };
 

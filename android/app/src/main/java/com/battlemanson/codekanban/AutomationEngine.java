@@ -54,6 +54,12 @@ final class AutomationEngine {
         for(Item old:before)if(old.key().equals(item.key()))return old;
         Item found=null;for(Item old:before)if(old.card.optString("id").equals(item.card.optString("id"))){boolean retained=false;for(Item live:current)if(live.key().equals(old.key())){retained=true;break;}if(retained)continue;if(found!=null)return null;found=old;}return found;
     }
+    private static boolean wasArchived(JSONObject baseline, Item item) {
+        JSONArray boards = baseline.optJSONArray("boards");
+        int index = WorkItemArchive.index(boards, item.board.optString("id"));
+        return index >= 0 && WorkItemArchive.index(WorkItemArchive.cards(boards.optJSONObject(index)),
+                item.card.optString("id")) >= 0;
+    }
     static boolean initialize(JSONObject data,long now)throws JSONException{
         boolean changed=false;for(Item i:items(data)){
             if(!i.card.has("createdAt")){i.card.put("createdAt",now);changed=true;}
@@ -95,7 +101,7 @@ final class AutomationEngine {
                 if((buttonRule&&!button.includes(event))||(swipeRule&&!swipe.includes(event)))continue;
                 boolean match=matches(rule,event,before,now),was=matches.optBoolean(key);if(match)matches.put(key,true);else matches.remove(key);
                 boolean moved=before!=null&&(!before.column.optString("id").equals(event.column.optString("id"))||!before.board.optString("id").equals(event.board.optString("id")));
-                boolean fire=swipeRule||(buttonRule?trigger.equals(button.gesture.equals("tap")?"buttonTap":button.gesture.equals("doubleTap")?"buttonDoubleTap":"buttonLongPress"):trigger.equals("created")?before==null:trigger.equals("moved")?moved:trigger.equals("updated")?before!=null&&!content(before.card).equals(content(event.card)):!was);
+                boolean fire=swipeRule||(buttonRule?trigger.equals(button.gesture.equals("tap")?"buttonTap":button.gesture.equals("doubleTap")?"buttonDoubleTap":"buttonLongPress"):trigger.equals("created")?before==null&&!wasArchived(baseline,event):trigger.equals("moved")?moved:trigger.equals("updated")?before!=null&&!content(before.card).equals(content(event.card)):!was);
                 if(!match||!fire)continue;
                 JSONArray actions=rule.getJSONArray("actions");
                 boolean applied=false;

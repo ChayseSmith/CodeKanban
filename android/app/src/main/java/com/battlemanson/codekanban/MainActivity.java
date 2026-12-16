@@ -219,7 +219,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     @Override public boolean preferenceWritable(String id){if(ViewAs.active()&&!ViewAs.guest()&&(cloudSync==null||!cloudSync.linked()))return false;return sharing==null||sharing.writable(id);}
     @Override public boolean preferenceSave(UserPreference.Session session,String snapshot,Map<String,Long> ranks){JSONObject previous=data;try{JSONObject board=preferenceBoard(session.boardId);if(board==null||!preferenceWritable(session.boardId))throw new JSONException("Board unavailable or write access was removed. Your choices are retained.");if(cloudSync!=null&&cloudSync.incoming(board)||sharing!=null&&sharing.incoming(board)||!snapshot.equals(CloudRecords.canonical(board)))throw new JSONException("The board changed during comparison. Pause, then resume User preference to include the latest changes.");JSONObject draft=BoardTemplate.copy(data),target=find(array(draft,"boards"),session.boardId);UserPreference.apply(target,session.columnId,ranks);data=draft;if(!save()){data=previous;return false;}refreshKeepingScroll();return true;}catch(Exception error){data=previous;error("Could not save user preference",error.getMessage());return false;}}
     private void clearUserPreference(String boardId,String columnId){new AlertDialog.Builder(this).setTitle("Clear user preference?").setMessage(columnId.isEmpty()?"Reset preference ranks to zero for all active work items on this board?":"Reset preference ranks to zero for active work items in this column?").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,w)->{try{JSONObject board=preferenceBoard(boardId);if(board==null)throw new JSONException("Board no longer exists.");List<UserPreference.Item> items=UserPreference.items(board,columnId);Map<String,Long> ranks=new LinkedHashMap<>();for(UserPreference.Item item:items)ranks.put(item.id,0L);if(preferenceSave(new UserPreference.Session(boardId,columnId,items),CloudRecords.canonical(board),ranks)){new PreferenceProgress(this).discard(boardId,columnId);Toast.makeText(this,"User preference cleared",Toast.LENGTH_SHORT).show();}}catch(Exception error){error("Could not clear user preference",error.getMessage());}}).show();}
-    private void boardMenu(JSONObject b){String bid=b.optString("id");boolean owner=!b.has("_shared")||sharing.owner(bid);ArrayList<String> options=new ArrayList<>();ArrayList<Runnable> actions=new ArrayList<>();if(owner){options.addAll(Arrays.asList("Rename board","Set Icon","Apply default layout","Use columns as default"));actions.add(()->renameBoard(b));actions.add(()->boardContextIcon(b));actions.add(()->checkDefault(b,true));actions.add(()->useBoardAsDefault(b));}options.add("Board permissions");actions.add(()->boardPermissions(b));if(preferenceWritable(bid)){options.add("User preference");actions.add(()->preferenceRanking.start(bid,""));options.add("Clear user preference");actions.add(()->clearUserPreference(bid,""));}if(owner){options.add("Delete board");actions.add(()->confirmDeleteBoard(b));}new AlertDialog.Builder(this).setTitle(b.optString("name")).setItems(options.toArray(new String[0]),(d,w)->actions.get(w).run()).show();}
+    private void boardMenu(JSONObject b){String bid=b.optString("id");boolean owner=!b.has("_shared")||sharing.owner(bid);ArrayList<String> options=new ArrayList<>();ArrayList<Runnable> actions=new ArrayList<>();if(owner){options.addAll(Arrays.asList("Rename board","Set Icon","Apply default layout","Use columns as default"));actions.add(()->renameBoard(b));actions.add(()->boardContextIcon(b));actions.add(()->checkDefault(b,true));actions.add(()->useBoardAsDefault(b));}options.add("Archive");actions.add(()->showArchive(b));options.add("Board permissions");actions.add(()->boardPermissions(b));if(preferenceWritable(bid)){options.add("User preference");actions.add(()->preferenceRanking.start(bid,""));options.add("Clear user preference");actions.add(()->clearUserPreference(bid,""));}if(owner){options.add("Delete board");actions.add(()->confirmDeleteBoard(b));}new AlertDialog.Builder(this).setTitle(b.optString("name")).setItems(options.toArray(new String[0]),(d,w)->actions.get(w).run()).show();}
     private void confirmDeleteBoard(JSONObject board){if(board.has("_shared")&&!sharing.owner(board.optString("id"))){error("Owner access required","Only the owner can delete a shared board.");return;}
         new AlertDialog.Builder(this).setTitle("Delete board?").setMessage("Delete “"+board.optString("name")+"”? This deletes the board, all nested boards, and their work items.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(dialog,which)->{
             JSONObject previous=data;String previousCurrent=current;
@@ -288,7 +288,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         new AlertDialog.Builder(this).setTitle(task.optString("title")).setItems(new String[]{"Convert to work item","Delete task"},(d,n)->{if(n==0)convert.run();else delete.run();}).show();
     }
     private void cardMenu(JSONObject b,JSONObject c,JSONObject card){if(sharing!=null&&!sharing.writable(b.optString("id"))){editCard(b,c,card);return;}
-        boolean child=!card.optString("parentId").isEmpty();ArrayList<String> actions=new ArrayList<>(Arrays.asList("Edit","Move to column","Move to board","Set or clear parent","Convert task to work item","Convert work item to task","Manage buttons"));if(child)actions.add("Transpose");actions.add("Delete");
+        boolean child=!card.optString("parentId").isEmpty();ArrayList<String> actions=new ArrayList<>(Arrays.asList("Edit","Move to column","Move to board","Set or clear parent","Convert task to work item","Convert work item to task","Manage buttons"));if(child)actions.add("Transpose");actions.add("Archive");actions.add("Delete");
         new AlertDialog.Builder(this).setTitle(card.optString("title")).setItems(actions.toArray(new String[0]),(dialog,choice)->{
             if(choice==0)editCard(b,c,card);
             else if(choice==1)moveCard(b,c,card);
@@ -298,9 +298,84 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             else if(choice==5)convertToTask(b,card);
             else if(choice==6)manageButtons(b.optString("id"),"item",card.optString("id"));
             else if(child&&choice==7)mutateBoard(b,draft->WorkItemRelations.transpose(draft,card.optString("id")));
+            else if(choice==actions.size()-2)mutateBoard(b,draft->WorkItemArchive.archive(draft,card.optString("id"),System.currentTimeMillis()));
             else new AlertDialog.Builder(this).setTitle("Delete work item?").setMessage("This permanently deletes the item and removes its children's parent links.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->mutateBoard(b, draft->{WorkItemRelations.Entry entry=WorkItemRelations.find(draft,card.optString("id"));if(entry==null)throw new JSONException("Work item not found.");if(WorkItemRelations.hasArchivedChild(draft,card.optString("id")))throw new JSONException("This item has archived children; deleting it is not supported yet.");for(WorkItemRelations.Entry item:WorkItemRelations.entries(draft))if(card.optString("id").equals(item.card.optString("parentId")))item.card.remove("parentId");WorkItemRelations.remove(entry.column,entry.card);})).show();
         }).show();
     }
+    private void showArchive(JSONObject board) {
+        JSONArray cards = WorkItemArchive.cards(board);
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+                .setTitle("Archive · " + board.optString("name")).setNegativeButton("Close", null);
+        if (cards.length() == 0) {
+            dialog.setMessage("No archived work items.").show();
+            return;
+        }
+        String[] titles = new String[cards.length()];
+        for (int i = 0; i < titles.length; i++) titles[i] = at(cards, i).optString("title");
+        dialog.setItems(titles, (d, i) -> showArchivedItem(board, at(cards, i))).show();
+    }
+
+    private void showArchivedItem(JSONObject board, JSONObject archived) {
+        try {
+            JSONObject card = WorkItemArchive.details(board, archived);
+            LinearLayout panel = vertical();
+            pad(panel, 16);
+            ScrollView scroll = new ScrollView(this);
+            scroll.addView(panel);
+            if (!card.optString("description").isEmpty()) editorNote(panel, "Description", card.optString("description"));
+            if (!card.optString("labels").isEmpty()) editorNote(panel, "Labels", card.optString("labels"));
+            JSONArray tasks = array(card, "tasks");
+            for (int i = 0; i < tasks.length(); i++) {
+                JSONObject task = at(tasks, i);
+                editorNote(panel, task.optBoolean("done") ? "Completed task" : "Task", task.optString("title"));
+            }
+            String comments = card.optString("commentsText");
+            if (!comments.isEmpty()) editorNote(panel, "Comments", comments);
+            renderArchiveHistory(panel, card);
+            AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(card.optString("title"))
+                    .setView(scroll).setNegativeButton("Back", (d, w) -> showArchive(board));
+            if (sharing == null || sharing.writable(board.optString("id"))) {
+                dialog.setPositiveButton("Restore", (d, w) -> restoreArchivedItem(board, archived));
+            }
+            dialog.show();
+        } catch (JSONException e) {
+            error("Could not open archived work item", e.getMessage());
+        }
+    }
+
+    private void restoreArchivedItem(JSONObject board, JSONObject card) {
+        JSONArray columns = array(board, "columns");
+        String columnId = card.optString("listId");
+        if (WorkItemArchive.index(columns, columnId) >= 0) {
+            restoreArchivedItem(board, card, columnId);
+            return;
+        }
+        String[] names = new String[columns.length()];
+        for (int i = 0; i < names.length; i++) names[i] = at(columns, i).optString("name");
+        new AlertDialog.Builder(this).setTitle("Choose a column on this board")
+                .setItems(names, (d, i) -> restoreArchivedItem(board, card, at(columns, i).optString("id")))
+                .setNegativeButton("Cancel", (d, w) -> showArchivedItem(board, card)).show();
+    }
+
+    private void restoreArchivedItem(JSONObject board, JSONObject card, String columnId) {
+        mutateBoard(board, draft -> WorkItemArchive.restore(draft, card.optString("id"), columnId, System.currentTimeMillis()));
+    }
+
+    private void renderArchiveHistory(LinearLayout panel, JSONObject card) {
+        JSONArray history = array(card, "archiveHistory");
+        for (int i = history.length() - 1; i >= 0; i--) {
+            JSONObject event = at(history, i);
+            editorNote(panel, event.optString("action"), java.text.DateFormat.getDateTimeInstance()
+                    .format(new java.util.Date(event.optLong("at"))));
+        }
+        JSONArray moves = array(card, "columnHistory");
+        for (int i = moves.length() - 1; i >= 0; i--) {
+            JSONObject move = at(moves, i);
+            editorNote(panel, move.optString("toColumnTitle", "Column change"), move.optString("at"));
+        }
+        if (history.length() == 0 && moves.length() == 0) editorNote(panel, "History", "No history recorded.");
+    }
+
     interface BoardMutation{void apply(JSONObject board) throws JSONException;}
     private void mutateBoard(JSONObject original,BoardMutation action){JSONObject previous=data;try{JSONObject draft=new JSONObject(data.toString());JSONObject board=find(array(draft,"boards"),original.optString("id"));if(board==null)throw new JSONException("Board not found.");action.apply(board);data=draft;if(!save())data=previous;show();}catch(JSONException e){data=previous;error("Could not update work item",e.getMessage());}}
     private void chooseParent(JSONObject board,JSONObject card){try{ArrayList<WorkItemRelations.Entry> choices=new ArrayList<>();for(WorkItemRelations.Entry e:WorkItemRelations.entries(board))if(WorkItemRelations.canParent(board,card.optString("id"),e.card.optString("id")))choices.add(e);String[] names=new String[choices.size()+1];names[0]="No parent";for(int i=0;i<choices.size();i++)names[i+1]=choices.get(i).card.optString("title")+" · "+choices.get(i).column.optString("name");new AlertDialog.Builder(this).setTitle("Choose parent").setItems(names,(d,n)->mutateBoard(board,draft->WorkItemRelations.setParent(draft,card.optString("id"),n==0?"":choices.get(n-1).card.optString("id")))).show();}catch(JSONException e){error("Cannot choose parent",e.getMessage());}}
@@ -785,7 +860,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         time.addView(action("Choose due date and time",()->pickDateTime(System.currentTimeMillis(),at->due.setText(localDateTime(at)))));
         time.addView(action("Clear due date",()->due.setText("")));
         LinearLayout history=editorSection(time,"Work item history",false);
-        editorNote(history,"History", "Work item movement history is not available yet.");
+        renderArchiveHistory(history, card);
 
         LinearLayout fields=editorSection(form,"Fields",false);
         JSONObject original=card.optJSONObject("templateData");String preference=card.optString("userPreference",original==null?"":original.optString("userPreference",""));
