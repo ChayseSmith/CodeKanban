@@ -5,14 +5,21 @@ import java.util.*;
 
 /** Deterministic rule evaluation on a caller-owned draft. No Android or network dependency. */
 final class AutomationEngine {
-    static final String[] TRIGGERS={"created","updated","moved","conditions","buttonTap","buttonDoubleTap","buttonLongPress"};
+    static final String SWIPE_LEFT="swipeLeft", SWIPE_RIGHT="swipeRight";
+    static final String[] TRIGGERS={"created","updated","moved","conditions","buttonTap","buttonDoubleTap","buttonLongPress",SWIPE_LEFT,SWIPE_RIGHT};
     static final String[] FIELDS={"column","previousColumn","ageHours","columnAgeHours","title","description","labels","priority","points","difficulty","overdue","tasksComplete"};
     static final String[] OPS={"eq","ne","contains","gte","lte"};
-    static final String[] ACTIONS={"color","clearColor","completeTasks","reopenTasks","reminder","label","priority","points","difficulty","resetColumnAge","setColumnAgeHours","resetItemAge","setItemAgeHours","title","description","due","clearDue"};
+    static final String[] ACTIONS={"color","clearColor","completeTasks","reopenTasks","reminder","label","priority","points","difficulty","resetColumnAge","setColumnAgeHours","resetItemAge","setItemAgeHours","title","description","due","clearDue","moveToColumn"};
     static final class Item {
-        final JSONObject board,column,card;
+        final JSONObject board,card;
+        JSONObject column;
         Item(JSONObject b,JSONObject c,JSONObject w){board=b;column=c;card=w;}
         String key(){return board.optString("id")+"/"+card.optString("id");}
+    }
+    record Swipe(String board, String card, String trigger) {
+        boolean includes(Item item) {
+            return board.equals(item.board.optString("id")) && card.equals(item.card.optString("id"));
+        }
     }
     private AutomationEngine(){}
     static List<Item> items(JSONObject data)throws JSONException{
@@ -36,6 +43,7 @@ final class AutomationEngine {
             if(Arrays.asList("reminder","priority","points","difficulty").contains(type)){double n=number(v);if(!Double.isFinite(n)||n<0||(type.equals("reminder")&&(n<1||n>525600)))throw new JSONException("Use a non-negative number; reminder delay must be 1–525600 minutes.");}
             if(type.equals("setColumnAgeHours")||type.equals("setItemAgeHours")){double hours=number(v);if(!Double.isFinite(hours)||hours<0||hours>876000)throw new JSONException("Age must be between 0 and 876000 hours (100 years).");}
             if(type.equals("title")&&v.trim().isEmpty())throw new JSONException("Work item titles cannot be empty.");
+            if(type.equals("moveToColumn")&&v.trim().isEmpty())throw new JSONException("Enter the destination column name.");
             if(type.equals("due"))try{java.time.LocalDate.parse(v);}catch(Exception e){throw new JSONException("Due dates must use YYYY-MM-DD.");}
             if(type.equals("label")&&(v.trim().isEmpty()||v.contains(",")))throw new JSONException("Enter one non-empty label without commas.");
         }
@@ -60,6 +68,9 @@ final class AutomationEngine {
         return run(draft,baseline,now,device,button,id->true);
     }
     static boolean run(JSONObject draft,JSONObject baseline,long now,String device,BoardButtons.Event button,java.util.function.Predicate<String> canWrite)throws JSONException{
+        return run(draft,baseline,now,device,button,null,canWrite);
+    }
+    static boolean run(JSONObject draft,JSONObject baseline,long now,String device,BoardButtons.Event button,Swipe swipe,java.util.function.Predicate<String> canWrite)throws JSONException{
         if(button!=null&&!BoardButtons.exists(draft,button))throw new JSONException("The pressed button no longer exists.");
         String original=draft.toString();List<Item> old=items(baseline),current=items(draft);
         for(Item item:current){if(!canWrite.test(item.board.optString("id")))continue;Item before=previous(item,old,current);if(!item.card.has("createdAt"))item.card.put("createdAt",now);
@@ -72,19 +83,28 @@ final class AutomationEngine {
         for(int r=0;r<rules.length();r++){JSONObject rule=rules.getJSONObject(r);String rid=rule.optString("id");activeRules.add(rid);
             if(!rule.optBoolean("enabled",true)){state.remove(rid);continue;}
             try{validate(rule);}catch(JSONException invalid){rule.put("error",invalid.getMessage());continue;}
-            boolean buttonRule=rule.optString("trigger").startsWith("button");
+            String trigger=rule.optString("trigger");
+            boolean buttonRule=trigger.startsWith("button");
+            boolean swipeRule=SWIPE_LEFT.equals(trigger)||SWIPE_RIGHT.equals(trigger);
+            if(swipeRule&&(swipe==null||!trigger.equals(swipe.trigger())))continue;
             if(buttonRule&&(button==null||!rule.optString("buttonId").equals(button.button)||!rule.optString("buttonSource","any").equals("any")&&!rule.optString("buttonSource").equals(button.source)))continue;
             rule.remove("error");JSONObject matches=state.optJSONObject(rid);if(matches==null){matches=new JSONObject();state.put(rid,matches);}
             Set<String> live=new HashSet<>();
             for(int i=0;i<events.size();i++){Item event=events.get(i),target=current.get(i),before=previous(event,old,events);String key=event.key();live.add(key);if(!canWrite.test(event.board.optString("id")))continue;
                 String scope=rule.optString("boardId");if(!scope.isEmpty()&&!scope.equals(event.board.optString("id"))){matches.remove(key);continue;}
-                if(buttonRule&&!button.includes(event))continue;
+                if((buttonRule&&!button.includes(event))||(swipeRule&&!swipe.includes(event)))continue;
                 boolean match=matches(rule,event,before,now),was=matches.optBoolean(key);if(match)matches.put(key,true);else matches.remove(key);
                 boolean moved=before!=null&&(!before.column.optString("id").equals(event.column.optString("id"))||!before.board.optString("id").equals(event.board.optString("id")));
-                String trigger=rule.optString("trigger");boolean fire=buttonRule?trigger.equals(button.gesture.equals("tap")?"buttonTap":button.gesture.equals("doubleTap")?"buttonDoubleTap":"buttonLongPress"):trigger.equals("created")?before==null:trigger.equals("moved")?moved:trigger.equals("updated")?before!=null&&!content(before.card).equals(content(event.card)):!was;
+                boolean fire=swipeRule||(buttonRule?trigger.equals(button.gesture.equals("tap")?"buttonTap":button.gesture.equals("doubleTap")?"buttonDoubleTap":"buttonLongPress"):trigger.equals("created")?before==null:trigger.equals("moved")?moved:trigger.equals("updated")?before!=null&&!content(before.card).equals(content(event.card)):!was);
                 if(!match||!fire)continue;
-                JSONArray actions=rule.getJSONArray("actions");for(int a=0;a<actions.length();a++)act(target.card,actions.getJSONObject(a),rid,now,device);
-                rule.put("lastRunAt",now).put("runCount",rule.optLong("runCount")+1);
+                JSONArray actions=rule.getJSONArray("actions");
+                boolean applied=false;
+                for(int a=0;a<actions.length();a++){
+                    JSONObject action=actions.getJSONObject(a);
+                    if("moveToColumn".equals(action.getString("type")))applied|=moveToColumn(target,action.optString("value").trim(),now);
+                    else{act(target.card,action,rid,now,device);applied=true;}
+                }
+                if(applied)rule.put("lastRunAt",now).put("runCount",rule.optLong("runCount")+1);
             }
             for(String key:new ArrayList<>(keys(matches)))if(!live.contains(key))matches.remove(key);
         }
@@ -118,6 +138,21 @@ final class AutomationEngine {
         if(op.equals("contains"))return value.toLowerCase(Locale.ROOT).contains(wanted.toLowerCase(Locale.ROOT));boolean equal=value.equalsIgnoreCase(wanted);return op.equals("ne")?!equal:equal;
     }
     private static boolean overdue(String due,long now){try{return java.time.LocalDate.parse(due).isBefore(java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalDate());}catch(Exception e){return false;}}
+    private static boolean moveToColumn(Item item,String name,long now)throws JSONException{
+        JSONArray columns=item.board.getJSONArray("columns");
+        JSONObject destination=null;
+        for(int i=0;i<columns.length();i++){
+            JSONObject column=columns.getJSONObject(i);
+            if(!name.equalsIgnoreCase(column.optString("name")))continue;
+            if(destination!=null)return false;
+            destination=column;
+        }
+        if(destination==null||!CardMoves.transfer(item.column,destination,item.card,()->true))return false;
+        item.column=destination;
+        item.card.put("columnEnteredAt",now);
+        return true;
+    }
+
     private static void act(JSONObject card,JSONObject action,String rule,long now,String device)throws JSONException{
         String type=action.getString("type"),value=action.optString("value");
         switch(type){
@@ -138,8 +173,25 @@ final class AutomationEngine {
     static void adopt(JSONObject live,JSONObject saved)throws JSONException{
         Map<String,Item> byKey=new HashMap<>();for(Item item:items(saved))byKey.put(item.key(),item);
         String[] fields={"createdAt","columnEnteredAt","automationColor","priority","points","difficulty","labels","reminders","title","description","due"};
-        for(Item item:items(live)){Item result=byKey.get(item.key());if(result==null)continue;for(String field:fields)if(result.card.has(field))item.card.put(field,result.card.get(field));else item.card.remove(field);
+        Map<String,JSONObject> liveCards=new HashMap<>();
+        for(Item item:items(live)){liveCards.put(item.key(),item.card);Item result=byKey.get(item.key());if(result==null)continue;for(String field:fields)if(result.card.has(field))item.card.put(field,result.card.get(field));else item.card.remove(field);
             JSONArray tasks=item.card.optJSONArray("tasks"),savedTasks=result.card.optJSONArray("tasks");if(tasks!=null&&savedTasks!=null)for(int i=0;i<tasks.length()&&i<savedTasks.length();i++)tasks.getJSONObject(i).put("done",savedTasks.getJSONObject(i).optBoolean("done"));
+        }
+        // Match saved column membership and order while keeping live card and array references.
+        JSONArray liveBoards=live.optJSONArray("boards"),savedBoards=saved.optJSONArray("boards");
+        if(liveBoards!=null&&savedBoards!=null)for(int b=0;b<liveBoards.length();b++){
+            JSONObject board=liveBoards.getJSONObject(b);
+            JSONArray liveColumns=board.getJSONArray("columns"),savedColumns=savedBoards.getJSONObject(b).getJSONArray("columns");
+            for(int c=0;c<liveColumns.length();c++){
+                JSONArray liveColumn=liveColumns.getJSONObject(c).getJSONArray("cards");
+                JSONArray savedColumn=savedColumns.getJSONObject(c).getJSONArray("cards");
+                for(int i=0;i<savedColumn.length();i++){
+                    String key=board.optString("id")+"/"+savedColumn.getJSONObject(i).optString("id");
+                    JSONObject card=liveCards.get(key);
+                    if(liveColumn.optJSONObject(i)!=card)liveColumn.put(i,card);
+                }
+                for(int i=liveColumn.length()-1;i>=savedColumn.length();i--)liveColumn.remove(i);
+            }
         }
         if(saved.has("automationState"))live.put("automationState",saved.get("automationState"));
         if(saved.has("automations"))live.put("automations",saved.get("automations"));

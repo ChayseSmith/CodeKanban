@@ -33,6 +33,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private CloudSync cloudSync;private boolean applyingCloud,cloudExpanded;private TextView cloudStatusLabel;
     private int INK, MUTED, ACCENT, BG, SURFACE, BORDER; private boolean dark;
     private BoardButtons.Event pendingButtonEvent;
+    private AutomationEngine.Swipe pendingSwipe;
     private JSONObject automationBaseline;private boolean suppressAutomationOnce;
     private final Runnable automationTick=new Runnable(){@Override public void run(){if(hasWindowFocus())evaluateAutomations();updateHandler.postDelayed(this,60_000);}};
     private JSONObject data; private String current="", tab="boards"; private LinearLayout root, content; private ScrollView boardScroll;
@@ -100,12 +101,12 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private boolean save(){
         android.util.AtomicFile file=new android.util.AtomicFile(boardsFile());FileOutputStream out=null;
         try{if(ViewAs.guest()){put(data,"themeMode",themeMode());put(data,"releaseChannel",getSharedPreferences("app_updates",MODE_PRIVATE).getString("channel","stable"));}JSONObject draft=BoardTemplate.copy(data);long now=System.currentTimeMillis();
-            if(suppressAutomationOnce){AutomationEngine.initialize(draft,now);suppressAutomationOnce=false;}else AutomationEngine.run(draft,automationBaseline==null?BoardTemplate.copy(data):automationBaseline,now,ReminderSubscriptions.device(this),pendingButtonEvent,id->sharing==null||sharing.writable(id));
+            if(suppressAutomationOnce){AutomationEngine.initialize(draft,now);suppressAutomationOnce=false;}else AutomationEngine.run(draft,automationBaseline==null?BoardTemplate.copy(data):automationBaseline,now,ReminderSubscriptions.device(this),pendingButtonEvent,pendingSwipe,id->sharing==null||sharing.writable(id));
             if(sharing!=null&&!applyingCloud&&automationBaseline!=null)try{sharing.checkWrites(automationBaseline,draft);}catch(JSONException denied){data=BoardTemplate.copy(automationBaseline);throw denied;}
             ReminderSubscriptions.prepare(this,draft,false);JSONObject baseline=BoardTemplate.copy(draft);
             out=file.startWrite();out.write(draft.toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);out=null;
             AutomationEngine.adopt(data,draft);automationBaseline=baseline;
-        }catch(Exception e){if(out!=null)file.failWrite(out);Toast.makeText(this,"Could not save: "+e.getMessage(),Toast.LENGTH_LONG).show();return false;}finally{pendingButtonEvent=null;}
+        }catch(Exception e){if(out!=null)file.failWrite(out);Toast.makeText(this,"Could not save: "+e.getMessage(),Toast.LENGTH_LONG).show();return false;}finally{pendingButtonEvent=null;pendingSwipe=null;}
         if(!ViewAs.active())queueBackup();syncReminders();if(accountSettings!=null&&!applyingAccountSettings)accountSettings.localSaved();if(cloudSync!=null&&!applyingCloud)cloudSync.localSaved(data);if(sharing!=null&&!applyingCloud)sharing.localSaved(data);return true;
     }
     private void evaluateAutomations(){
@@ -238,7 +239,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         head.setContentDescription((c.optBoolean("collapsed")?"Expand ":"Collapse ")+c.optString("name"));
         head.setOnClickListener(v->{boolean was=c.optBoolean("collapsed"),next=!was;put(c,"collapsed",next);if(!save()){put(c,"collapsed",was);return;}body.setVisibility(next?View.GONE:View.VISIBLE);toggle.setText(next?"▸  ":"▾  ");head.setContentDescription((next?"Expand ":"Collapse ")+c.optString("name"));});
         renderCustomButtons(body,b,"column",c);
-        JSONArray cards=array(c,"cards");for(WorkItemQuery.Row match:matches){JSONObject card=match.card;LinearLayout cardView=boardCard(b,c,card);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(7);body.addView(cardView,p);cardViews.put(card.optString("id"),cardView);}if(sharing==null||sharing.writable(b.optString("id")))body.addView(action("+ Add work item",()->input("New work item","Title","",name->{JSONObject card=put(put(put(obj(),"id",id()),"title",name),"tasks",arr());put(card,"comments",arr());cards.put(card);save();show();})));
+        JSONArray cards=array(c,"cards");for(WorkItemQuery.Row match:matches){JSONObject card=match.card;LinearLayout cardView=boardCard(b,c,card);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(7);body.addView(swipeableCard(cardView,b,c,card,!boardQuery(b).active()),p);cardViews.put(card.optString("id"),cardView);}if(sharing==null||sharing.writable(b.optString("id")))body.addView(action("+ Add work item",()->input("New work item","Title","",name->{JSONObject card=put(put(put(obj(),"id",id()),"title",name),"tasks",arr());put(card,"comments",arr());cards.put(card);save();show();})));
     }
     private LinearLayout boardCard(JSONObject board,JSONObject column,JSONObject card){
         LinearLayout view=vertical();view.setPadding(dp(12),dp(12),dp(12),dp(12));view.setBackground(workItemBackground(card,0));
@@ -262,7 +263,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             if(!children.isEmpty())addChildSection(view,board,card,children);
         }catch(JSONException e){TextView warning=text("Relationships unavailable",13,MUTED,false);view.addView(warning);}
         renderCustomButtons(view,board,"item",card);
-        view.setOnClickListener(v->editCard(board,column,card));view.setOnLongClickListener(v->{v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);cardMenu(board,column,card);return true;});view.setOnTouchListener(new CardTouch(board,column,card));return view;
+        view.setOnClickListener(v->editCard(board,column,card));view.setOnLongClickListener(v->{v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);cardMenu(board,column,card);return true;});return view;
     }
     private void appendCardField(StringBuilder line,String label,String value){if(value==null||value.trim().isEmpty()||"null".equals(value))return;if(line.length()>0)line.append("  ·  ");line.append(label).append(": ").append(value.trim());}
     private void addChildSection(LinearLayout cardView,JSONObject board,JSONObject card,ArrayList<WorkItemRelations.Entry> children){
@@ -311,15 +312,30 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         else applyBoardMove(source,destination,card,false);
     }
     private void applyBoardMove(JSONObject source,JSONObject destination,JSONObject card,boolean root){JSONObject previous=data;try{JSONObject draft=new JSONObject(data.toString());JSONObject from=find(array(draft,"boards"),source.optString("id")),to=find(array(draft,"boards"),destination.optString("id"));if(from==null||to==null)throw new JSONException("Board no longer exists.");WorkItemRelations.moveFamily(from,to,card.optString("id"),root);data=draft;if(!save()){data=previous;return;}show();Toast.makeText(this,"Moved to "+path(find(array(data,"boards"),destination.optString("id"))),Toast.LENGTH_SHORT).show();}catch(JSONException e){data=previous;error("Could not move work item",e.getMessage());}}
-    /** Touches scroll normally until a stationary long press picks up a card. */
+    private View swipeableCard(View cardView,JSONObject board,JSONObject column,JSONObject card,boolean allowDrag){
+        FrameLayout wrapper=new FrameLayout(this);
+        TextView indicator=text("Automation",14,ACCENT,true);
+        indicator.setPadding(dp(8),0,dp(8),0);
+        indicator.setVisibility(View.INVISIBLE);
+        indicator.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        wrapper.addView(indicator,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER_VERTICAL));
+        wrapper.addView(cardView,new FrameLayout.LayoutParams(-1,-2));
+        cardView.setOnTouchListener(new CardTouch(board,column,card,indicator,allowDrag));
+        return wrapper;
+    }
+
+    /** A horizontal swipe runs a rule; holding first reserves the gesture for card pickup. */
     private final class CardTouch implements View.OnTouchListener {
         private static final long MENU_RELEASE_WINDOW_MS=500;
         private final JSONObject board,from,card;
         private final int slop=ViewConfiguration.get(MainActivity.this).getScaledTouchSlop();
+        private final TextView swipeIndicator;
+        private final boolean allowDrag;
         private View source,highlight; private TextView ghost;
-        private boolean held,moved,cancelled,scrollScheduled; private float downX,downY,x,y; private long pickedUpAt;
+        private boolean held,moved,cancelled,scrollScheduled,swiping,swipeReady; private float downX,downY,x,y; private long pickedUpAt;
         private final Runnable pickup=()->{
-            if(cancelled||source==null)return;
+            if(cancelled||source==null||!source.isAttachedToWindow())return;
+            if(!allowDrag){cancelled=source.performLongClick();return;}
             held=true;pickedUpAt=android.os.SystemClock.uptimeMillis();source.getParent().requestDisallowInterceptTouchEvent(true);
             source.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             source.setAlpha(.45f);
@@ -331,22 +347,44 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             if(delta==0)return;int before=boardScroll.getScrollY();boardScroll.scrollBy(0,delta);updateTarget();
             if(boardScroll.getScrollY()!=before){scrollScheduled=true;boardScroll.postOnAnimation(this);}
         }};
-        CardTouch(JSONObject board,JSONObject from,JSONObject card){this.board=board;this.from=from;this.card=card;}
+        CardTouch(JSONObject board,JSONObject from,JSONObject card,TextView swipeIndicator,boolean allowDrag){
+            this.board=board;this.from=from;this.card=card;
+            this.swipeIndicator=swipeIndicator;this.allowDrag=allowDrag;
+        }
         @Override public boolean onTouch(View view,android.view.MotionEvent event){
-            if(boardQuery(board).active())return false;
             switch(event.getActionMasked()){
                 case android.view.MotionEvent.ACTION_DOWN:
-                    source=view;held=false;moved=false;cancelled=false;downX=x=event.getRawX();downY=y=event.getRawY();
+                    source=view;held=false;moved=false;cancelled=false;swiping=false;swipeReady=false;downX=x=event.getRawX();downY=y=event.getRawY();
                     view.postDelayed(pickup,ViewConfiguration.getLongPressTimeout());return true;
                 case android.view.MotionEvent.ACTION_MOVE:
                     if(cancelled)return true;
                     x=event.getRawX();y=event.getRawY();
-                    if(!moved && Math.hypot(x-downX,y-downY)>slop){moved=true;if(!held)view.removeCallbacks(pickup);else createGhost();}
+                    float dx=x-downX,dy=y-downY;
+                    if(!moved&&Math.hypot(dx,dy)>slop){
+                        moved=true;
+                        view.removeCallbacks(pickup);
+                        if(held)createGhost();
+                        else if(Math.abs(dx)>Math.abs(dy)*1.5f&&Math.abs(dx)>slop&&(sharing==null||sharing.writable(board.optString("id")))){
+                            swiping=true;
+                            view.getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                    }
+                    if(swiping){
+                        updateSwipe(view,dx);
+                        return true;
+                    }
                     if(held&&moved){positionGhost();updateTarget();if(!scrollScheduled){scrollScheduled=true;boardScroll.postOnAnimation(scrollTick);}}
                     return true;
                 case android.view.MotionEvent.ACTION_UP:
                     if(cancelled)return true;
                     x=event.getRawX();y=event.getRawY();view.removeCallbacks(pickup);
+                    if(swiping){
+                        float distance=x-downX;
+                        boolean committed=Math.abs(distance)>=swipeThreshold(view);
+                        cleanup();
+                        if(committed)runSwipe(board,card,distance<0?AutomationEngine.SWIPE_LEFT:AutomationEngine.SWIPE_RIGHT);
+                        return true;
+                    }
                     if(held&&moved){updateTarget();JSONObject destination=highlight==null?null:dropColumns.get(highlight),otherBoard=highlight==null?null:dropBoards.get(highlight);int scrollY=boardScroll.getScrollY();cleanup();if(otherBoard!=null){view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);moveAcrossBoards(board,otherBoard,card);}else if(destination!=null&&destination!=from){if(transferCard(from,destination,card)){view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);show();boardScroll.post(()->boardScroll.scrollTo(0,scrollY));}}else if(destination==null)Toast.makeText(MainActivity.this,"Drop on a column or board to move",Toast.LENGTH_SHORT).show();}
                     else if(held){boolean quickRelease=event.getEventTime()-pickedUpAt>=0 && event.getEventTime()-pickedUpAt<=MENU_RELEASE_WINDOW_MS;cleanup();if(quickRelease)cardMenu(board,from,card);}
                     else {cleanup();if(!moved)view.performClick();}
@@ -356,6 +394,19 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                     cancelled=true;view.removeCallbacks(pickup);cleanup();return true;
                 default:return true;
             }
+        }
+        private float swipeThreshold(View view){
+            return Math.min(dp(88),view.getWidth()*.35f);
+        }
+        private void updateSwipe(View view,float distance){
+            float limit=Math.min(dp(116),view.getWidth()*.45f);
+            view.setTranslationX(Math.max(-limit,Math.min(limit,distance)));
+            swipeIndicator.setGravity(Gravity.CENTER_VERTICAL|(distance<0?Gravity.RIGHT:Gravity.LEFT));
+            swipeIndicator.setVisibility(View.VISIBLE);
+            boolean ready=Math.abs(distance)>=swipeThreshold(view);
+            swipeIndicator.setAlpha(ready?1f:.55f);
+            if(ready&&!swipeReady)view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            swipeReady=ready;
         }
         private void createGhost(){
             if(dragBoardTargets!=null&&!dropBoards.isEmpty())dragBoardTargets.setVisibility(View.VISIBLE);
@@ -372,7 +423,8 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             if(highlight!=null){highlight.setBackground(dropColumns.containsKey(highlight)?columnBackground(dropColumns.get(highlight),true):shape(SURFACE,ACCENT));source.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);}
         }
         private void cleanup(){
-            if(source!=null){source.removeCallbacks(pickup);source.setAlpha(1f);if(source.getParent()!=null)source.getParent().requestDisallowInterceptTouchEvent(false);}
+            if(source!=null){source.removeCallbacks(pickup);source.setAlpha(1f);source.setTranslationX(0f);if(source.getParent()!=null)source.getParent().requestDisallowInterceptTouchEvent(false);}
+            swipeIndicator.setVisibility(View.INVISIBLE);
             if(boardScroll!=null)boardScroll.removeCallbacks(scrollTick);scrollScheduled=false;
             if(highlight!=null)highlight.setBackground(dropColumns.containsKey(highlight)?columnBackground(dropColumns.get(highlight),false):shape(SURFACE,BORDER));highlight=null;
             if(dragBoardTargets!=null)dragBoardTargets.setVisibility(View.GONE);
@@ -381,7 +433,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     }
     private String summary(JSONObject c){JSONArray tasks=array(c,"tasks");int done=0;for(int i=0;i<tasks.length();i++)if(at(tasks,i).optBoolean("done"))done++;String due=c.optString("due");return (tasks.length()>0?"\n✓ "+done+"/"+tasks.length():"")+(due.isEmpty()?"":"   ◷ "+due);}
     private void columnMenu(JSONObject b,JSONObject c){if(sharing!=null&&!sharing.writable(b.optString("id"))){error("Read-only board","You can view this board but cannot change its columns.");return;}new AlertDialog.Builder(this).setTitle(c.optString("name")).setItems(new String[]{"Rename","Change color","Manage buttons","User preference","Clear user preference","Delete column"},(d,w)->{if(w==0)input("Rename column","Name",c.optString("name"),s->{put(c,"name",s);save();show();});else if(w==1)new AlertDialog.Builder(this).setTitle("Column color").setItems(new String[]{"Indigo","Teal","Amber","Rose","Blue","Purple"},(x,n)->{put(c,"color",palette[n]);save();show();}).show();else if(w==2)manageButtons(b.optString("id"),"column",c.optString("id"));else if(w==3)preferenceRanking.start(b.optString("id"),c.optString("id"));else if(w==4)clearUserPreference(b.optString("id"),c.optString("id"));else if(array(b,"columns").length()==1)Toast.makeText(this,"Keep at least one column",Toast.LENGTH_SHORT).show();else new AlertDialog.Builder(this).setTitle("Delete column?").setMessage("Its work items will be deleted, and children in other columns will be detached.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(x,n)->mutateBoard(b,draft->{JSONObject removed=find(array(draft,"columns"),c.optString("id"));if(removed==null)throw new JSONException("Column not found.");Set<String> ids=new HashSet<>();JSONArray cards=array(removed,"cards");for(int i=0;i<cards.length();i++){String id=at(cards,i).optString("id");if(WorkItemRelations.hasArchivedChild(draft,id))throw new JSONException("A work item has archived children; deleting this column is not supported yet.");ids.add(id);}for(WorkItemRelations.Entry item:WorkItemRelations.entries(draft))if(ids.contains(item.card.optString("parentId")))item.card.remove("parentId");remove(array(draft,"columns"),c.optString("id"));})).show();}).show();}
-    private void all(){WorkItemQuery query=boardQueries.computeIfAbsent("all-work",key->new WorkItemQuery());LinearLayout controls=vertical(),results=vertical();content.addView(controls);content.addView(results);Runnable render=()->{results.removeAllViews();List<WorkItemQuery.Row> rows=new ArrayList<>();JSONArray boards=array(data,"boards");for(int i=0;i<boards.length();i++){JSONObject board=at(boards,i);JSONArray columns=array(board,"columns");for(int j=0;j<columns.length();j++)rows.addAll(WorkItemQuery.rows(board,at(columns,j)));}List<WorkItemQuery.Row> matches=query.apply(rows,System.currentTimeMillis());for(WorkItemQuery.Row row:matches){TextView link=text(row.card.optString("title")+"\n"+path(row.board)+"  ·  "+row.column.optString("name")+summary(row.card),16,INK,false);pad(link,16);link.setBackground(shape(SURFACE,BORDER));LinearLayout.LayoutParams margin=new LinearLayout.LayoutParams(-1,-2);margin.bottomMargin=dp(8);results.addView(link,margin);link.setOnClickListener(v->editCard(row.board,row.column,row.card));}if(matches.isEmpty())empty(results,"No matching work items");};new WorkItemQueryControls(this,controls,query,expandedQueries.contains("all-work"),render,open->{if(open)expandedQueries.add("all-work");else expandedQueries.remove("all-work");},INK,MUTED);render.run();}
+    private void all(){WorkItemQuery query=boardQueries.computeIfAbsent("all-work",key->new WorkItemQuery());LinearLayout controls=vertical(),results=vertical();content.addView(controls);content.addView(results);Runnable render=()->{results.removeAllViews();List<WorkItemQuery.Row> rows=new ArrayList<>();JSONArray boards=array(data,"boards");for(int i=0;i<boards.length();i++){JSONObject board=at(boards,i);JSONArray columns=array(board,"columns");for(int j=0;j<columns.length();j++)rows.addAll(WorkItemQuery.rows(board,at(columns,j)));}List<WorkItemQuery.Row> matches=query.apply(rows,System.currentTimeMillis());for(WorkItemQuery.Row row:matches){TextView link=text(row.card.optString("title")+"\n"+path(row.board)+"  ·  "+row.column.optString("name")+summary(row.card),16,INK,false);pad(link,16);link.setBackground(shape(SURFACE,BORDER));LinearLayout.LayoutParams margin=new LinearLayout.LayoutParams(-1,-2);margin.bottomMargin=dp(8);link.setOnClickListener(v->editCard(row.board,row.column,row.card));results.addView(swipeableCard(link,row.board,row.column,row.card,false),margin);}if(matches.isEmpty())empty(results,"No matching work items");};new WorkItemQueryControls(this,controls,query,expandedQueries.contains("all-work"),render,open->{if(open)expandedQueries.add("all-work");else expandedQueries.remove("all-work");},INK,MUTED);render.run();}
     private void backupView(){if(ViewAs.active()){empty("Backup folders are specific to each phone and cannot be viewed or configured remotely. Return to your own account to manage this phone’s backups.");return;}
         String tree=getPreferences(MODE_PRIVATE).getString("backupTree","");
         String last=getPreferences(MODE_PRIVATE).getString("backupStatus","");
@@ -611,7 +663,27 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private void pressCustomButton(BoardButtons.Event event){if(sharing!=null&&!sharing.writable(event.board)){error("Read-only board","You cannot run editing automations on this board.");return;}
         long before=automationRuns();pendingButtonEvent=event;if(save()){refreshKeepingScroll();Toast.makeText(this,automationRuns()>before?"Automation applied":"No matching automation for this button gesture",Toast.LENGTH_SHORT).show();}
     }
-    private long automationRuns(){long total=0;JSONArray rules=data.optJSONArray("automations");if(rules!=null)for(int i=0;i<rules.length();i++)total+=rules.optJSONObject(i).optLong("runCount");return total;}
+    private void runSwipe(JSONObject board,JSONObject card,String trigger){
+        String boardId=board.optString("id");
+        if(sharing!=null&&!sharing.writable(boardId))return;
+        long before=automationRuns(trigger);
+        pendingSwipe=new AutomationEngine.Swipe(boardId,card.optString("id"),trigger);
+        if(save()){
+            boolean applied=automationRuns(trigger)>before;
+            if(applied)refreshKeepingScroll();
+            Toast.makeText(this,applied?"Automation applied":"No matching automation for this swipe",Toast.LENGTH_SHORT).show();
+        }
+    }
+    private long automationRuns(){return automationRuns(null);}
+    private long automationRuns(String trigger){
+        long total=0;
+        JSONArray rules=data.optJSONArray("automations");
+        if(rules!=null)for(int i=0;i<rules.length();i++){
+            JSONObject rule=rules.optJSONObject(i);
+            if(rule!=null&&(trigger==null||trigger.equals(rule.optString("trigger"))))total+=rule.optLong("runCount");
+        }
+        return total;
+    }
     private void manageButtons(String boardId,String source,String ownerId){
         try{JSONObject owner=BoardButtons.owner(data,boardId,source,ownerId);if(owner==null){error("Buttons unavailable","This board, column or work item no longer exists.");return;}JSONArray buttons=owner.optJSONArray("buttons");int count=buttons==null?0:buttons.length();String[] names=new String[count+1];for(int i=0;i<count;i++)names[i]=buttons.getJSONObject(i).optString("label")+" ["+buttons.getJSONObject(i).optString("id")+"]";names[count]="+ Add button";
             new AlertDialog.Builder(this).setTitle("Manage "+(source.equals("item")?"work item":source)+" buttons").setItems(names,(d,n)->{try{editCustomButton(boardId,source,ownerId,n==count?null:BoardTemplate.copy(buttons.getJSONObject(n)));}catch(JSONException e){error("Could not open button",e.getMessage());}}).setNegativeButton("Close",null).show();
@@ -630,12 +702,12 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private void automationsView(){
         empty("Choose a trigger, optional conditions, and one or more actions. Rules run top to bottom; the last color action that runs wins. Age rules run while the app is visible and when it opens, not continuously in the background.");
         button("+ Create automation",()->AutomationEditor.show(this,data,null,INK,MUTED,this::saveAutomation));
-        button("Check conditions now",()->{evaluateAutomations();Toast.makeText(this,"Conditions checked. Event rules run when you create, edit or move work items.",Toast.LENGTH_LONG).show();});
-        JSONArray rules=array(data,"automations");if(rules.length()==0)empty("No automations yet. Try: when moved to Done → complete all tasks; or age at least 168 hours → red card accent.");
+        button("Check conditions now",()->{evaluateAutomations();Toast.makeText(this,"Conditions checked. Event rules run when their configured trigger occurs.",Toast.LENGTH_LONG).show();});
+        JSONArray rules=array(data,"automations");if(rules.length()==0)empty("No automations yet. Try: swipe left to move to Done, when moved to Done → complete all tasks; or age at least 168 hours → red card accent.");
         for(int i=0;i<rules.length();i++){JSONObject rule=at(rules,i);if(rule==null)continue;LinearLayout row=tile();LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);row.addView(heading);
             TextView title=text(rule.optString("name"),17,INK,true);heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));Switch enabled=new Switch(this);enabled.setContentDescription("Enable "+rule.optString("name"));enabled.setChecked(rule.optBoolean("enabled",true));heading.addView(enabled);
             enabled.setOnCheckedChangeListener((v,on)->{put(rule,"enabled",on);if(!save())put(rule,"enabled",!on);show();});
-            String scope=rule.optString("boardId");JSONObject board=find(array(data,"boards"),scope);row.addView(text((scope.isEmpty()?"All boards":board==null?"Unavailable board":path(board))+" · "+rule.optString("trigger")+(rule.optString("trigger").startsWith("button")?" ["+rule.optString("buttonId")+"]":"")+" · "+array(rule,"conditions").length()+" conditions · "+array(rule,"actions").length()+" actions",13,MUTED,false));
+            String scope=rule.optString("boardId");JSONObject board=find(array(data,"boards"),scope);row.addView(text((scope.isEmpty()?"All boards":board==null?"Unavailable board":path(board))+" · "+AutomationEditor.triggerLabel(rule.optString("trigger"))+(rule.optString("trigger").startsWith("button")?" ["+rule.optString("buttonId")+"]":"")+" · "+array(rule,"conditions").length()+" conditions · "+array(rule,"actions").length()+" actions",13,MUTED,false));
             if(rule.has("lastRunAt"))row.addView(text("Last run: "+localDateTime(rule.optLong("lastRunAt"))+" · "+rule.optLong("runCount")+" item runs",13,MUTED,false));if(rule.has("error"))row.addView(text(rule.optString("error"),13,Color.rgb(239,68,68),false));
             row.setOnClickListener(v->AutomationEditor.show(this,data,rule,INK,MUTED,this::saveAutomation));
             row.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle(rule.optString("name")).setItems(new String[]{"Edit","Move up","Move down","Delete"},(d,choice)->{

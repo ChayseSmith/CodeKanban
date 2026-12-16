@@ -14,7 +14,57 @@ public final class AutomationEngineTest {
     static JSONObject action(String type,String value)throws Exception{return new JSONObject().put("type",type).put("value",value);}
     static JSONObject rule(String trigger,JSONArray conditions,JSONArray actions)throws Exception{return new JSONObject().put("id","rule").put("name","Test rule").put("enabled",true).put("boardId","").put("trigger",trigger).put("match","all").put("conditions",conditions).put("actions",actions);}
     static JSONObject move(JSONObject data)throws Exception{JSONArray cols=data.getJSONArray("boards").getJSONObject(0).getJSONArray("columns");JSONObject item=cols.getJSONObject(0).getJSONArray("cards").getJSONObject(0);cols.getJSONObject(0).getJSONArray("cards").remove(0);cols.getJSONObject(1).getJSONArray("cards").put(item);return item;}
+    static void swipeAutomations()throws Exception{
+        JSONObject live=fixture();
+        JSONArray boards=live.getJSONArray("boards"),columns=boards.getJSONObject(0).getJSONArray("columns");
+        JSONArray source=columns.getJSONObject(0).getJSONArray("cards"),destination=columns.getJSONObject(1).getJSONArray("cards");
+        JSONObject item=source.getJSONObject(0),neighbor=new JSONObject().put("id","neighbor").put("title","Urgent neighbor");
+        source.put(neighbor);
+        boards.put(BoardTemplate.copy(boards.getJSONObject(0)).put("id","other-board"));
+        JSONArray rules=live.getJSONArray("automations");
+        rules.put(rule("swipeLeft",new JSONArray().put(condition("column","eq","To Do")),new JSONArray()
+            .put(action("moveToColumn","done")).put(action("label","finished"))).put("id","left").put("boardId","board"));
+        rules.put(rule("swipeRight",new JSONArray().put(condition("title","contains","urgent")),new JSONArray()
+            .put(action("completeTasks",""))).put("id","right"));
+        rules.put(rule("swipeLeft",new JSONArray(),new JSONArray().put(action("priority","3"))).put("id","disabled").put("enabled",false));
+        rules.put(rule("swipeLeft",new JSONArray().put(condition("title","contains","absent")),new JSONArray()
+            .put(action("priority","4"))).put("id","unmatched"));
+        rules.put(rule("moved",new JSONArray(),new JSONArray().put(action("label","cascaded"))).put("id","moved"));
+
+        JSONObject baseline=BoardTemplate.copy(live),draft=BoardTemplate.copy(live);
+        AutomationEngine.Swipe left=new AutomationEngine.Swipe("board","item","swipeLeft");
+        AutomationEngine.run(draft,baseline,NOW,"device");
+        check(card(draft).optString("labels").isEmpty(),"Saves cannot replay swipes");
+        AutomationEngine.run(draft,baseline,NOW,"device",null,left,id->false);
+        check(card(draft).optString("labels").isEmpty(),"Read-only boards cannot run swipe rules");
+        AutomationEngine.run(draft,baseline,NOW,"device",null,new AutomationEngine.Swipe("other-board","item","swipeLeft"),id->true);
+        check(card(draft).optString("labels").isEmpty()&&!draft.getJSONArray("automations").getJSONObject(0).has("runCount"),"Swipe obeys board scope even with matching item IDs");
+
+        AutomationEngine.run(draft,baseline,NOW,"device",null,left,id->true);
+        JSONArray savedColumns=draft.getJSONArray("boards").getJSONObject(0).getJSONArray("columns");
+        JSONObject moved=savedColumns.getJSONObject(1).getJSONArray("cards").getJSONObject(0);
+        check(moved.getString("id").equals("item")&&moved.getString("labels").equals("finished"),"Swipe moves the selected item and runs remaining actions without recursion");
+        check(moved.getLong("columnEnteredAt")==NOW&&moved.getLong("createdAt")==NOW-48*HOUR,"Move resets column age and retains item age");
+        check(!moved.has("priority")&&!moved.getJSONArray("tasks").getJSONObject(0).getBoolean("done"),"Disabled, unmatched and opposite-direction rules do not fire");
+        check(source.length()==2&&destination.length()==0,"Automation movement is isolated to the draft until saved");
+        AutomationEngine.adopt(live,draft);
+        check(source.length()==1&&source.getJSONObject(0)==neighbor&&destination.getJSONObject(0)==item,"Adoption updates column arrays while preserving live object identity");
+
+        baseline=BoardTemplate.copy(live);
+        AutomationEngine.Swipe right=new AutomationEngine.Swipe("board","item","swipeRight");
+        AutomationEngine.run(live,baseline,NOW+1,"device",null,right,id->true);
+        AutomationEngine.run(live,BoardTemplate.copy(live),NOW+2,"device",null,right,id->true);
+        check(item.getJSONArray("tasks").getJSONObject(0).getBoolean("done"),"Right swipe triggers existing actions");
+        check(live.getJSONArray("automations").getJSONObject(1).getLong("runCount")==2,"Repeated swipes can run while conditions remain true");
+
+        live=fixture();
+        live.getJSONArray("automations").put(rule("swipeLeft",new JSONArray(),new JSONArray().put(action("moveToColumn","Missing"))));
+        AutomationEngine.run(live,BoardTemplate.copy(live),NOW,"device",null,left,id->true);
+        check(card(live).getString("id").equals("item")&&!live.getJSONArray("automations").getJSONObject(0).has("runCount"),"Missing destinations leave the work item in place");
+    }
+
     public static void main(String[] args)throws Exception{
+        swipeAutomations();
         JSONObject data=fixture(),baseline=BoardTemplate.copy(data);
         data.getJSONArray("automations").put(rule("moved",new JSONArray().put(condition("column","eq","Done")),new JSONArray().put(action("completeTasks","")).put(action("reminder","60"))));
         JSONObject moved=move(data);AutomationEngine.run(data,baseline,NOW,"device-one");

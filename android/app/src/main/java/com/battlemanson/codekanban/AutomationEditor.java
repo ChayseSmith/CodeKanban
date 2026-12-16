@@ -12,10 +12,10 @@ import java.util.function.Consumer;
 
 /** Native rule builder: repeatable conditions and actions, without requiring JSON editing. */
 final class AutomationEditor {
-    private static final String[] TRIGGER_LABELS={"Work item created","Work item updated","Work item moved to a column","Conditions become true (including age)","Button tapped","Button double-tapped","Button long-pressed"};
+    private static final String[] TRIGGER_LABELS={"Work item created","Work item updated","Work item moved to a column","Conditions become true (including age)","Button tapped","Button double-tapped","Button long-pressed","Work item swiped left","Work item swiped right"};
     private static final String[] FIELD_LABELS={"Column name","Previous column name","Item age (hours)","Column age (hours)","Title","Description","Labels","Priority","Story points","Difficulty","Due date overdue (true/false)","All tasks complete (true/false)"};
     private static final String[] OP_LABELS={"Equals","Does not equal","Contains","At least","At most"};
-    private static final String[] ACTION_LABELS={"Set card accent color","Clear card accent color","Complete all tasks","Reopen all tasks","Add reminder after minutes","Add label","Set priority","Set story points","Set difficulty","Reset column age to zero","Set column age (hours)","Reset item age to zero","Set item age (hours)","Set title","Set description","Set due date (YYYY-MM-DD)","Clear due date"};
+    private static final String[] ACTION_LABELS={"Set card accent color","Clear card accent color","Complete all tasks","Reopen all tasks","Add reminder after minutes","Add label","Set priority","Set story points","Set difficulty","Reset column age to zero","Set column age (hours)","Reset item age to zero","Set item age (hours)","Set title","Set description","Set due date (YYYY-MM-DD)","Clear due date","Move to column"};
     private final Activity activity;private final JSONObject data,rule;private final int ink,muted;private final Consumer<JSONObject> saved;
     private LinearLayout conditions,actions;private EditText name,buttonId;private Spinner scope,trigger,match,buttonSource;private CheckBox enabled;
     private final ArrayList<String> boardIds=new ArrayList<>();
@@ -33,6 +33,10 @@ final class AutomationEditor {
     private Spinner spinner(LinearLayout parent,String[] options,int selected){Spinner s=new Spinner(activity);s.setAdapter(new ArrayAdapter<String>(activity,android.R.layout.simple_spinner_dropdown_item,options));s.setSelection(Math.max(0,selected));parent.addView(s);return s;}
     private EditText input(LinearLayout parent,String value,String hint){EditText edit=new EditText(activity);edit.setText(value);edit.setHint(hint);edit.setTextColor(ink);edit.setSingleLine();parent.addView(edit);return edit;}
     private static int index(String[] options,String value){int i=Arrays.asList(options).indexOf(value);return Math.max(0,i);}
+    static String triggerLabel(String trigger){
+        int position=Arrays.asList(AutomationEngine.TRIGGERS).indexOf(trigger);
+        return position<0?trigger:TRIGGER_LABELS[position];
+    }
     private String boardPath(JSONObject board){ArrayList<String> parts=new ArrayList<>();Set<String> seen=new HashSet<>();JSONArray boards=data.optJSONArray("boards");while(board!=null&&seen.add(board.optString("id"))){parts.add(board.optString("name"));String parent=board.optString("parent");board=null;if(boards!=null)for(int i=0;i<boards.length();i++)if(parent.equals(boards.optJSONObject(i).optString("id"))){board=boards.optJSONObject(i);break;}}Collections.reverse(parts);return android.text.TextUtils.join(" / ",parts);}
     private void open()throws JSONException{
         LinearLayout form=vertical();form.setPadding(dp(20),dp(12),dp(20),dp(16));ScrollView scroll=new ScrollView(activity);scroll.addView(form);
@@ -84,8 +88,8 @@ final class AutomationEditor {
     }
     private void action(JSONObject source,int position){
         LinearLayout form=vertical();form.setPadding(dp(20),dp(10),dp(20),dp(12));Spinner type=spinner(form,ACTION_LABELS,index(AutomationEngine.ACTIONS,source==null?"completeTasks":source.optString("type")));
-        EditText value=input(form,source==null?"":source.optString("value"),"Color, age in hours, reminder minutes, text or date");
-        form.addView(text("Reset column age restarts its stale timer at zero. Set age uses hours, including decimals (0.5 = 30 minutes). Reset age, clear color, clear due date and complete/reopen tasks need no value. Color: #EF4444. Reminder delay: minutes. Due date: YYYY-MM-DD. Add Clear card accent color and Reset column age to the same button rule to clear staleness until it ages again.",13,muted));
+        EditText value=input(form,source==null?"":source.optString("value"),"Column name, color, hours, minutes, text or date");
+        form.addView(text("Reset column age restarts its stale timer at zero. Set age uses hours, including decimals (0.5 = 30 minutes). Reset age, clear color, clear due date and complete/reopen tasks need no value. Move to column uses a unique column name on the current board. Color: #EF4444. Reminder delay: minutes. Due date: YYYY-MM-DD. Add Clear card accent color and Reset column age to the same button rule to clear staleness until it ages again.",13,muted));
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Action").setView(form).setNegativeButton("Cancel",null).setNeutralButton(position<0?null:"Remove",(d,w)->{rule.optJSONArray("actions").remove(position);render();}).setPositiveButton("Done",null).create();
         dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{JSONObject a=new JSONObject().put("type",AutomationEngine.ACTIONS[type.getSelectedItemPosition()]).put("value",value.getText().toString().trim());JSONArray as=rule.getJSONArray("actions");if(position<0)as.put(a);else as.put(position,a);render();dialog.dismiss();}catch(JSONException e){value.setError(e.getMessage());}}));dialog.show();
     }
