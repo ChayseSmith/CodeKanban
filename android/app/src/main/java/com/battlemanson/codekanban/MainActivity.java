@@ -333,13 +333,14 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         private final boolean allowDrag;
         private View source,highlight; private TextView ghost;
         private boolean held,moved,cancelled,scrollScheduled,swiping,swipeReady; private float downX,downY,x,y; private long pickedUpAt;
-        private final Runnable pickup=()->{
+        private final Runnable pickup=this::pickUpCard;
+        private void pickUpCard(){
             if(cancelled||source==null||!source.isAttachedToWindow())return;
             if(!allowDrag){cancelled=source.performLongClick();return;}
             held=true;pickedUpAt=android.os.SystemClock.uptimeMillis();source.getParent().requestDisallowInterceptTouchEvent(true);
             source.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             source.setAlpha(.45f);
-        };
+        }
         private final Runnable scrollTick=new Runnable(){@Override public void run(){
             scrollScheduled=false;if(!held||!moved||boardScroll==null)return;
             Rect visible=new Rect();if(!boardScroll.getGlobalVisibleRect(visible))return;
