@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="changelog">Changelog</string>
+    <string name="changelog_title">Changelog · Build %1$d</string>
+    <!-- Add dated, user-facing Android changes at the top. These notes ship with each build. -->
+    <string name="changelog_entries"><b>December 16, 2026</b>\n
+        • Archive work items to hide them from the board while keeping their history. Open Archive from the board menu to view and restore them.\n
+        • Trigger work-item automations by swiping a card left or right.\n
+        • Read release notes in Settings → Updates → Changelog.\n\n
+        <b>November 28, 2026</b>\n
+        • Search, filter, and sort work items on a board or in All Work.\n
+        • Rank work items by preference in a board or column. Pause and resume a ranking session or undo a comparison.
+    </string>
+</resources>

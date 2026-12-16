@@ -661,6 +661,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         TextView updatesToggle=action((updatesExpanded?"▾":"▸")+"  Updates",()->{updatesExpanded=!updatesExpanded;show();});updatesToggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);updatesToggle.setContentDescription((updatesExpanded?"Collapse":"Expand")+" Updates");content.addView(updatesToggle);
         if(updatesExpanded){
         button("Check for updates",()->new UpdateManager(this).check(true));
+        button(getString(R.string.changelog), this::showChangelog);
         TextView channelLabel=text("Release channel",16,INK,true);content.addView(channelLabel);
         Spinner channel=new Spinner(this);channel.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Stable","Beta"}));
         channel.setSelection("beta".equals(getSharedPreferences("app_updates",MODE_PRIVATE).getString("channel","stable"))?1:0);content.addView(channel);
@@ -668,6 +669,13 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
 
         }
         if(developerAccess!=null&&developerAccess.isDeveloper()){TextView toggle=action((developerExpanded?"▾":"▸")+"  Developer settings",()->{developerExpanded=!developerExpanded;show();});toggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);content.addView(toggle);if(developerExpanded){if(!ViewAs.active())button("View as user",this::viewAsUser);button("Invite developers",this::inviteDeveloper);button("Your pending developer invitations",this::pendingDeveloperInvitations);empty("Additional developer configuration will appear here in future updates. Developer access can only be removed through Firestore administration.");}}
+    }
+    private void showChangelog() {
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.changelog_title, BuildConfig.VERSION_CODE))
+                .setMessage(R.string.changelog_entries)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
     private void saveTemplate(JSONObject template){try{BoardTemplate.validate(template);JSONObject previous=data.optJSONObject("defaultTemplate");put(data,"defaultTemplate",template);if(!save())put(data,"defaultTemplate",previous);}catch(JSONException e){error("Invalid default template",e.getMessage());}}
     private void editDefaultColumn(JSONObject template,int index){try{JSONObject draft=BoardTemplate.copy(template);JSONArray lists=draft.getJSONArray("lists");JSONObject c=lists.getJSONObject(index);String[] options={"Rename","Set color (#RRGGBB)","Move up","Move down","Remove"};new AlertDialog.Builder(this).setTitle(c.optString("title")).setItems(options,(d,w)->{try{if(w==0)input("Rename column","Name",c.optString("title"),name->{put(c,"title",name);saveTemplate(draft);show();});else if(w==1)input("Column color","#RRGGBB",c.optString("color","#6366f1"),color->{if(!color.matches("#[0-9a-fA-F]{6}")){error("Invalid color","Use a color like #6366f1.");return;}put(c,"color",color);saveTemplate(draft);show();});else if(w==4){if(lists.length()==1){error("Cannot remove column","Keep at least one default column.");return;}new AlertDialog.Builder(this).setTitle("Remove default column?").setMessage("Starter items in this template column will also be removed. Existing boards will not change.").setNegativeButton("Cancel",null).setPositiveButton("Remove",(x,y)->{lists.remove(index);saveTemplate(draft);show();}).show();}else{int to=w==2?index-1:index+1;if(to>=0&&to<lists.length()){JSONObject other=lists.getJSONObject(to);lists.put(to,c);lists.put(index,other);saveTemplate(draft);show();}}}catch(JSONException e){error("Invalid template",e.getMessage());}}).show();}catch(JSONException e){error("Invalid template",e.getMessage());}}
