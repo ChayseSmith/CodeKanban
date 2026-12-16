@@ -188,6 +188,20 @@ jobs:
             gh release create "$channel_tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Android $RELEASE_CHANNEL update feed" --notes "Update metadata for the $RELEASE_CHANNEL channel." --prerelease --latest=false
           fi
           gh release upload "$channel_tag" release-output/update.json --repo "$GITHUB_REPOSITORY" --clobber
+          if [[ "$RELEASE_CHANNEL" == beta ]]; then
+            python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          path = Path('release-output') / os.environ['VSIX_FILE']
+          manifest = {
+              'version': path.stem.removeprefix('code-kanban-'),
+              'tag': 'android-' + os.environ['VERSION_CODE'],
+              'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
+          }
+          Path('release-output/vscode-update.json').write_text(json.dumps(manifest) + '\n', encoding='utf-8')
+          PY
+            gh release upload "$channel_tag" release-output/vscode-update.json --repo "$GITHUB_REPOSITORY" --clobber
+          fi
           # Move channel tags only after the signed APK and feed are published.
           # Keep android-stable for installed apps; android is the public stable alias.
           tags=("$channel_tag")

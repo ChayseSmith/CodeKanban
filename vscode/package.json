@@ -205,6 +205,10 @@
         "title": "Add TODO items as bookmarks"
       },
       {
+        "command": "code-kanban.check-for-updates",
+        "title": "Code Kanban: Check for Updates"
+      },
+      {
         "command": "code-kanban.cloud-account",
         "title": "Code Kanban: Cloud Sync Account"
       },

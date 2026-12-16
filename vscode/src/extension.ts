@@ -1,4 +1,5 @@
 import { registerCloud } from './cloud/bridge';
+import { registerExtensionUpdates } from './extensionUpdates';
 import { SavedBoardLog, configuredMasterBoard } from './actionLog';
 import { createFolderBoard } from './createFolderBoard';
 import { ReminderService } from './reminderService';
@@ -17,6 +18,7 @@ import { ShortcutBounceViewProvider } from './shortcutBounceView';
 let windowTitle: WindowTitleController | undefined;
 
 export function activate(context: vscode.ExtensionContext) {
+  registerExtensionUpdates(context);
   const cloudService=registerCloud(context);
   context.subscriptions.push(vscode.commands.registerCommand('code-kanban.create-folder-board', createFolderBoard));
   context.subscriptions.push(vscode.commands.registerCommand('code-kanban.show-tasks', () => showTasksView(context)));
