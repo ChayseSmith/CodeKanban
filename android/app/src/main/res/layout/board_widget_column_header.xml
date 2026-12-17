@@ -4,7 +4,15 @@
     android:minHeight="48dp"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:background="#303650">
+    android:background="@drawable/board_widget_column_background">
+
+    <ImageView
+        android:id="@+id/widget_column_accent"
+        android:layout_width="4dp"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/board_widget_column_accent" />
 
     <TextView
         android:id="@+id/widget_column_heading"
@@ -13,7 +21,7 @@
         android:layout_weight="1"
         android:minHeight="48dp"
         android:gravity="center_vertical"
-        android:paddingStart="12dp"
+        android:paddingStart="8dp"
         android:paddingEnd="8dp"
         android:ellipsize="end"
         android:maxLines="2"

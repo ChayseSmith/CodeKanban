@@ -2,6 +2,7 @@ package com.battlemanson.codekanban;
 
 import android.appwidget.AppWidgetManager;
 import android.content.Intent;
+import android.graphics.Color;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
 
@@ -55,6 +56,7 @@ public final class BoardWidgetRows extends RemoteViewsService {
                 JSONObject shared = board.optJSONObject("_shared");
                 boolean writable = shared == null || BoardPermissions.writable(shared.optString("role"));
                 RemoteViews header = new RemoteViews(getPackageName(), R.layout.board_widget_column_header);
+                header.setInt(R.id.widget_column_accent, "setColorFilter", columnColor(column));
                 Intent click = new Intent().putExtra(BoardWidget.BOARD, boardId).putExtra(BoardWidget.COLUMN, columnId);
                 header.setTextViewText(R.id.widget_column_heading, (closed ? "▸  " : "▾  ") + heading);
                 header.setOnClickFillInIntent(R.id.widget_column_heading, click);
@@ -63,11 +65,11 @@ public final class BoardWidgetRows extends RemoteViewsService {
                         new Intent(click).setAction(BoardWidget.NEW_ITEM));
                 next.add(header);
                 if (closed) continue;
-                if (cards.length() == 0) next.add(row(getString(R.string.board_widget_no_items), 0xFFD3DCEB, 0xFF182235, 24, null));
+                if (cards.length() == 0) next.add(row(getString(R.string.board_widget_no_items), 0xFFD3DCEB, 24, null));
                 for (int i = 0; i < cards.length(); i++) {
                     JSONObject card = cards.optJSONObject(i);
                     if (card == null || card.optString("id").isEmpty()) continue;
-                    next.add(row(card.optString("title"), 0xFFF1F5F9, 0xFF222F44, 24,
+                    next.add(row(card.optString("title"), 0xFFF1F5F9, 24,
                             new Intent().putExtra(BoardWidget.BOARD, boardId).putExtra(BoardWidget.COLUMN, columnId)
                                     .putExtra(BoardWidget.ITEM, card.optString("id"))));
                 }
@@ -75,11 +77,19 @@ public final class BoardWidgetRows extends RemoteViewsService {
             rows = next;
         }
 
-        private RemoteViews row(String title, int textColor, int background, int indent, Intent click) {
+        private int columnColor(JSONObject column) {
+            try {
+                return Color.parseColor(column.optString("color"));
+            } catch (IllegalArgumentException invalid) {
+                return 0xFFB3A8FF;
+            }
+        }
+
+        private RemoteViews row(String title, int textColor, int indent, Intent click) {
             RemoteViews view = new RemoteViews(getPackageName(), R.layout.board_widget_row);
             view.setTextViewText(R.id.widget_row, title);
             view.setTextColor(R.id.widget_row, textColor);
-            view.setInt(R.id.widget_row, "setBackgroundColor", background);
+
             float density = getResources().getDisplayMetrics().density;
             view.setViewPadding(R.id.widget_row, Math.round(indent * density), 0, Math.round(12 * density), 0);
             if (click != null) view.setOnClickFillInIntent(R.id.widget_row, click);
