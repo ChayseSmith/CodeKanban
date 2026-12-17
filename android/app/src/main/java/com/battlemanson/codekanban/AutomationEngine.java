@@ -7,7 +7,7 @@ import java.util.*;
 final class AutomationEngine {
     static final String SWIPE_LEFT="swipeLeft", SWIPE_RIGHT="swipeRight";
     static final String[] TRIGGERS={"created","updated","moved","conditions","buttonTap","buttonDoubleTap","buttonLongPress",SWIPE_LEFT,SWIPE_RIGHT};
-    static final String[] FIELDS={"column","previousColumn","ageHours","columnAgeHours","title","description","labels","priority","points","difficulty","overdue","tasksComplete"};
+    static final String[] FIELDS={"column","previousColumn","ageHours","columnAgeHours","title","description","labels","priority","points","difficulty","overdue","tasksComplete","recurring"};
     static final String[] OPS={"eq","ne","contains","gte","lte"};
     static final String ARCHIVE = "archive";
     static final String[] ACTIONS={"color","clearColor","completeTasks","reopenTasks","reminder","label","priority","points","difficulty","resetColumnAge","setColumnAgeHours","resetItemAge","setItemAgeHours","title","description","due","clearDue","moveToColumn",ARCHIVE};
@@ -173,6 +173,7 @@ final class AutomationEngine {
             case "previousColumn":value=before==null?"":before.column.optString("name");break;
             case "ageHours":value=Double.toString(Math.max(0,now-item.card.optLong("createdAt",now))/3600000d);break;
             case "columnAgeHours":value=Double.toString(Math.max(0,now-item.card.optLong("columnEnteredAt",now))/3600000d);break;
+            case "recurring":value=Boolean.toString(RecurringWorkItems.read(item.card)!=null);break;
             case "overdue":value=Boolean.toString(overdue(item.card.optString("due"),now));break;
             case "tasksComplete":JSONArray tasks=item.card.optJSONArray("tasks");boolean all=tasks!=null&&tasks.length()>0;if(tasks!=null)for(int t=0;t<tasks.length();t++)all&=tasks.getJSONObject(t).optBoolean("done");value=Boolean.toString(all);break;
             default:value=item.card.optString(field);
@@ -215,7 +216,7 @@ final class AutomationEngine {
     /** Adopt evaluated fields after the atomic write, preserving live card/task references. */
     static void adopt(JSONObject live,JSONObject saved)throws JSONException{
         Map<String,Item> byKey=new HashMap<>();for(Item item:items(saved))byKey.put(item.key(),item);
-        String[] fields={"createdAt","columnEnteredAt","automationColor","priority","points","difficulty","labels","reminders","title","description","due"};
+        String[] fields={"createdAt","columnEnteredAt","automationColor","priority","points","difficulty","labels","reminders","title","description","due","iteration"};
         Map<String,JSONObject> liveCards=new HashMap<>();
         for(Item item:items(live)){liveCards.put(item.key(),item.card);Item result=byKey.get(item.key());if(result==null)continue;for(String field:fields)if(result.card.has(field))item.card.put(field,result.card.get(field));else item.card.remove(field);
             JSONArray tasks=item.card.optJSONArray("tasks"),savedTasks=result.card.optJSONArray("tasks");if(tasks!=null&&savedTasks!=null)for(int i=0;i<tasks.length()&&i<savedTasks.length();i++)tasks.getJSONObject(i).put("done",savedTasks.getJSONObject(i).optBoolean("done"));

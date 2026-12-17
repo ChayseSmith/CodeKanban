@@ -55,7 +55,7 @@ final class WorkItemArchive {
         String[][] fields = {{"storyPoints", "points"}, {"priority", "priority"},
                 {"difficultyEstimation", "difficulty"}, {"adoWorkItem", "ado"},
                 {"smItem", "sm"}, {"userPreference", "userPreference"}, {"columnHistory", "columnHistory"},
-                {"recurring", "recurring"}, {"iteration", "iteration"},
+                {"recurring", "recurring"}, {"recurrenceSchedule", "recurrenceSchedule"}, {"iteration", "iteration"},
                 {"recurrenceNextId", "recurrenceNextId"}, {"bookmarks", "bookmarks"}};
         for (String[] field : fields) card.put(field[1], archived.opt(field[0]));
         card.put("due", archived.optString("deadline", archived.optString("dueDate")));

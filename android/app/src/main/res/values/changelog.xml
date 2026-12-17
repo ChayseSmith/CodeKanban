@@ -3,7 +3,11 @@
     <string name="changelog">Changelog</string>
     <string name="changelog_title">Changelog · Build %1$d</string>
     <!-- Add dated, user-facing Android changes at the top. These notes ship with each build. -->
-    <string name="changelog_entries"><b>December 16, 2026</b>\n
+    <string name="changelog_entries"><b>December 17, 2026</b>\n
+        • Schedule recurring work items by minutes, hours, days, weeks, months, or years. Weekly and monthly schedules can include specific days.\n
+        • When a completed work item recurs, it and its active children return to the first column with their checklists cleared. The recurring item tracks its reset count.\n
+        • Automations can check whether a recurring schedule is configured.\n\n
+        <b>December 16, 2026</b>\n
         • Add a resizable home-screen widget for a board or column. Tap a column to collapse it or tap a work item to edit it.\n
         • Archive work items to hide them from the board while keeping their history. Open Archive from the board menu to view and restore them.\n
         • Trigger work-item automations by swiping a card left or right.\n

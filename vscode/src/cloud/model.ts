@@ -128,8 +128,10 @@ export function toExtension(board: Json): Json {
       if (Object.hasOwn(card, 'sm')) result.smItem = card.sm || undefined;
       if (Object.hasOwn(card, 'parentId')) result.parentId = card.parentId || undefined;
       else delete result.parentId;
-      for (const field of ['recurring', 'iteration', 'recurrenceNextId', 'bookmarks', 'columnHistory'])
+      for (const field of ['recurring', 'recurrenceSchedule', 'iteration', 'recurrenceNextId', 'bookmarks', 'columnHistory'])
         if (Object.hasOwn(card, field)) result[field] = clone(card[field]);
+      if (Object.hasOwn(card, 'recurring') && !Object.hasOwn(card, 'recurrenceSchedule'))
+        delete result.recurrenceSchedule;
       if (Object.hasOwn(card, 'due')) {
         delete result.deadline;
         delete result.dueDate;
@@ -177,6 +179,7 @@ const cardFields = [
   'parentId',
   'userPreference',
   'recurring',
+  'recurrenceSchedule',
   'iteration',
   'recurrenceNextId',
   'bookmarks',
@@ -279,6 +282,7 @@ export function fromExtension(source: Json, previous: Json, device: string, stam
         'parentId',
         'userPreference',
         'recurring',
+        'recurrenceSchedule',
         'iteration',
         'recurrenceNextId',
         'bookmarks',

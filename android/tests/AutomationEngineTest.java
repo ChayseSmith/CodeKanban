@@ -68,7 +68,7 @@ public final class AutomationEngineTest {
         JSONObject archiveLive = fixture();
         JSONArray archiveRules = archiveLive.getJSONArray("automations");
         archiveRules.put(rule("swipeLeft", new JSONArray(), new JSONArray()
-                .put(action("label", "finished")).put(action("moveToColumn", "Done")).put(action("archive", ""))
+                .put(action("label", "finished")).put(action("moveToColumn", "Done")).put(action("archive", "")))
                 .put("name", "Archive finished item"));
         archiveRules.put(rule("swipeLeft", new JSONArray(), new JSONArray().put(action("archive", ""))).put("id", "later"));
         JSONObject archiveDraft = BoardTemplate.copy(archiveLive);

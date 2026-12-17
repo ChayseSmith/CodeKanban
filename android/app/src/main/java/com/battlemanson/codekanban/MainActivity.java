@@ -139,7 +139,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private boolean save(){
         android.util.AtomicFile file=new android.util.AtomicFile(boardsFile());FileOutputStream out=null;
         try{if(ViewAs.guest()){put(data,"themeMode",themeMode());put(data,"releaseChannel",getSharedPreferences("app_updates",MODE_PRIVATE).getString("channel","stable"));}JSONObject draft=BoardTemplate.copy(data);long now=System.currentTimeMillis();
-            if(suppressAutomationOnce){AutomationEngine.initialize(draft,now);suppressAutomationOnce=false;}else AutomationEngine.run(draft,automationBaseline==null?BoardTemplate.copy(data):automationBaseline,now,ReminderSubscriptions.device(this),pendingButtonEvent,pendingSwipe,id->sharing==null||sharing.writable(id));
+            if(suppressAutomationOnce){AutomationEngine.initialize(draft,now);suppressAutomationOnce=false;}else evaluateDraft(draft,automationBaseline==null?BoardTemplate.copy(data):automationBaseline,now,pendingButtonEvent,pendingSwipe);
             if(sharing!=null&&!applyingCloud&&automationBaseline!=null)try{sharing.checkWrites(automationBaseline,draft);}catch(JSONException denied){data=BoardTemplate.copy(automationBaseline);throw denied;}
             ReminderSubscriptions.prepare(this,draft,false);JSONObject baseline=BoardTemplate.copy(draft);
             out=file.startWrite();out.write(draft.toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);out=null;
@@ -147,9 +147,16 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         }catch(Exception e){if(out!=null)file.failWrite(out);Toast.makeText(this,"Could not save: "+e.getMessage(),Toast.LENGTH_LONG).show();return false;}finally{pendingButtonEvent=null;pendingSwipe=null;}
         if(!ViewAs.active()){queueBackup();BoardWidget.refresh(this, array(data, "boards"));}syncReminders();if(accountSettings!=null&&!applyingAccountSettings)accountSettings.localSaved();if(cloudSync!=null&&!applyingCloud)cloudSync.localSaved(data);if(sharing!=null&&!applyingCloud)sharing.localSaved(data);return true;
     }
+    private boolean evaluateDraft(JSONObject draft, JSONObject baseline, long now,
+                                  BoardButtons.Event button, AutomationEngine.Swipe swipe) throws JSONException {
+        java.util.function.Predicate<String> canWrite = id -> sharing == null || sharing.writable(id);
+        boolean changed = AutomationEngine.run(draft, baseline, now, ReminderSubscriptions.device(this),
+                button, swipe, canWrite);
+        return RecurringWorkItems.resetDue(draft, now, canWrite) || changed;
+    }
     private void evaluateAutomations(){
         if(data==null||automationBaseline==null)return;
-        try{JSONObject draft=BoardTemplate.copy(data);if(AutomationEngine.run(draft,automationBaseline,System.currentTimeMillis(),ReminderSubscriptions.device(this),null,id->sharing==null||sharing.writable(id))&&save())show();}
+        try{JSONObject draft=BoardTemplate.copy(data);if(evaluateDraft(draft,automationBaseline,System.currentTimeMillis(),null,null)&&save())show();}
         catch(Exception e){android.util.Log.e("CodeKanbanAutomation","Could not evaluate automations",e);}
     }
     private Drawable workItemBackground(JSONObject card,int stroke){String color=card.optString("automationColor");int fill=BG;if(!color.isEmpty()){int accent=parseColor(color);float blend=dark?.18f:.10f;fill=Color.rgb(Math.round(Color.red(BG)*(1-blend)+Color.red(accent)*blend),Math.round(Color.green(BG)*(1-blend)+Color.green(accent)*blend),Math.round(Color.blue(BG)*(1-blend)+Color.blue(accent)*blend));}return shape(fill,stroke!=0?stroke:color.isEmpty()?0:parseColor(color));}
@@ -940,7 +947,25 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         EditText labels=field(form,"Labels (comma separated)",card.optString("labels"),false);
 
         LinearLayout time=editorSection(form,"Time",false);
-        editorNote(time,"Recurring", "Not available yet on Android.");
+        LinearLayout recurring = editorSection(time, "Recurring", false);
+        RecurringWorkItems.Schedule[] schedule = {RecurringWorkItems.read(card)};
+        boolean[] recurringChanged = {false};
+        LinearLayout recurringDetails = vertical();
+        recurring.addView(recurringDetails);
+        Runnable renderRecurrence = () -> {
+            recurringDetails.removeAllViews();
+            if (schedule[0] == null) editorNote(recurringDetails, "Schedule", "Off");
+            else {
+                editorNote(recurringDetails, "Schedule", RecurrenceEditor.summary(schedule[0]));
+                editorNote(recurringDetails, "Times returned to the first column", String.valueOf(card.optLong("iteration")));
+            }
+        };
+        renderRecurrence.run();
+        recurring.addView(action("Configure recurring", () -> RecurrenceEditor.show(this, schedule[0], next -> {
+            schedule[0] = next;
+            recurringChanged[0] = true;
+            renderRecurrence.run();
+        })));
         TextView reminderTitle=text("Reminders",14,INK,true);reminderTitle.setPadding(0,dp(16),0,dp(6));time.addView(reminderTitle);
         JSONArray reminders;try{JSONArray existing=card.optJSONArray("reminders");reminders=existing==null?new JSONArray():new JSONArray(existing.toString());}catch(JSONException e){error("Could not open reminders",e.getMessage());return;}
         LinearLayout reminderList=vertical();time.addView(reminderList);renderReminders(reminderList,reminders,card.optString("id"));
@@ -1005,6 +1030,18 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             }
             JSONObject previous;try{previous=new JSONObject(card.toString());}catch(JSONException e){error("Could not save work item",e.getMessage());return false;}
             put(card,"tasks",tasks);put(card,"reminders",reminders);put(card,"title",value);put(card,"description",desc.getText().toString());put(card,"labels",labels.getText().toString());put(card,"due",due.getText().toString());put(card,"points",points.getText().toString());put(card,"priority",priority.getText().toString());put(card,"difficulty",difficulty.getText().toString());put(card,"ado",ado.getText().toString());put(card,"sm",sm.getText().toString());put(card,"commentsText",comments.getText().toString());
+            if (recurringChanged[0]) {
+                if (schedule[0] == null) {
+                    card.remove(RecurringWorkItems.SCHEDULE);
+                    put(card, "recurring", false);
+                } else try {
+                    card.put(RecurringWorkItems.SCHEDULE, schedule[0].json()).put("recurring", true);
+                } catch (JSONException error) {
+                    restoreObject(card, previous);
+                    error("Could not save recurring schedule", error.getMessage());
+                    return false;
+                }
+            }
             if(save())return true;restoreObject(card,previous);return false;
         };
         convertTask.set(taskId->{if(saveDraft.getAsBoolean()){dialog.dismiss();mutateBoard(b,draft->WorkItemRelations.taskToCard(draft,card.optString("id"),taskId));}});

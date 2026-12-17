@@ -39,6 +39,7 @@ export type Card = {
   dueDate: Date | undefined;
   deadline?: string;
   recurring?: boolean;
+  recurrenceSchedule?: { unit: string; interval: number; anchor: number; zone: string; days: number[] };
   iteration?: number;
   recurrenceNextId?: string;
   labels: Label[];
@@ -213,7 +214,7 @@ export const restoreList = (kanban: Kanban, list: List): Kanban => {
 export function spawnRecurringIterations(lists: List[], completedIds: Set<string>, archivedCards: Card[] = []): List[] {
   if (lists.length < 2 || !completedIds.size) return lists;
   const completed = lists[lists.length - 1].cards.filter(
-    (card) => completedIds.has(card.id) && card.recurring && !card.recurrenceNextId
+    (card) => completedIds.has(card.id) && card.recurring && !card.recurrenceSchedule && !card.recurrenceNextId
   );
   if (!completed.length) return lists;
   const all = [...lists.flatMap((list) => list.cards), ...archivedCards];
@@ -740,6 +741,7 @@ const cardDecoder: Decoder<Card> = object({
   title: string(),
   description: string(),
   recurring: optional(boolean()),
+  recurrenceSchedule: optional(object({ unit: string(), interval: number(), anchor: number(), zone: string(), days: array(number()) })),
   iteration: optional(number()),
   recurrenceNextId: optional(string()),
   userPreference: optional(number()),
