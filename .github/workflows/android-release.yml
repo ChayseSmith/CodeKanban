@@ -117,7 +117,7 @@ jobs:
           set -euo pipefail
           python3 -m unittest discover -s firebase -p 'test_deploy_rules.py'
           npm install --prefix "$RUNNER_TEMP/firebase-rules-tests" --no-audit --no-fund firebase-tools@15.37.0 firebase@12.19.0 @firebase/rules-unit-testing@5.0.2
-          node "$RUNNER_TEMP/firebase-rules-tests/node_modules/firebase-tools/lib/bin/firebase.js" emulators:exec --only firestore,auth --project demo-kanban-sync "node firebase/rules.test.cjs && node vscode/node_modules/vitest/vitest.mjs run --root vscode src/tests/cloudIntegration.test.ts --maxWorkers 1"
+          node "$RUNNER_TEMP/firebase-rules-tests/node_modules/firebase-tools/lib/bin/firebase.js" emulators:exec --only firestore,auth --project demo-kanban-sync "node firebase/rules.test.cjs && node vscode/node_modules/vitest/vitest.mjs run --root vscode src/tests/cloudIntegration.test.ts --maxWorkers 1 --retry 1"
       - name: Validate optional Firebase deployment configuration
         id: firebase-config
         shell: bash

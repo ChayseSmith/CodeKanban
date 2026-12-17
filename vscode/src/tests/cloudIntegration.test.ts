@@ -48,8 +48,8 @@ function service(name: string, ctx = context().context) {
   services.push(instance);
   return instance;
 }
-async function until(test: () => boolean) {
-  await vi.waitFor(() => expect(test()).toBe(true), { timeout: 15000, interval: 25 });
+async function until(description: string, test: () => boolean) {
+  await vi.waitFor(() => expect(test(), description).toBe(true), { timeout: 15000, interval: 25 });
 }
 const native = (id: string) => ({
   id,
@@ -79,25 +79,25 @@ describe.skipIf(!enabled)('Firebase emulator client integration', () => {
     const first = service('first-' + id);
     await first.ready();
     const credentials = await createUserWithEmailAndPassword(first.auth, email, password);
-    await until(() => first.info().connected && first.uid() === credentials.user.uid);
+    await until('Migrating client connects with its authenticated account', () => first.info().connected && first.uid() === credentials.user.uid);
     await first.uploadNativeBoard(native(id), 'migration-' + id);
     await first.sync();
     expect(first.get(id).columns[0].cards[0].title).toBe('First');
     const second = service('second-' + id);
     await second.ready();
     await signInWithEmailAndPassword(second.auth, email, password);
-    await until(() => second.boards().has(id));
+    await until('Second client receives the migrated board', () => second.boards().has(id));
     const snapshot = first.snapshot(id),
       edited = clone(snapshot.board);
     edited.columns[0].cards[0].title = 'Edited on desktop';
     await first.write(id, snapshot.board, edited, snapshot.records);
     await first.flush();
-    await until(() => second.get(id).columns[0].cards[0].title === 'Edited on desktop');
+    await until('Second client receives the live card edit', () => second.get(id).columns[0].cards[0].title === 'Edited on desktop');
     expect(first.pending()).toBe(0);
     const outsider = service('outsider-' + id);
     await outsider.ready();
     await createUserWithEmailAndPassword(outsider.auth, 'other-' + email, password);
-    await until(() => outsider.info().connected);
+    await until('Outsider connects to its own account', () => outsider.info().connected);
     await expect(
       getDocFromServer(doc(outsider.db, 'users', credentials.user.uid, 'records', Object.keys(snapshot.records)[0]))
     ).rejects.toThrow();
@@ -108,7 +108,7 @@ describe.skipIf(!enabled)('Firebase emulator client integration', () => {
     const first = service('persist-' + id, store.context);
     await first.ready();
     const credentials = await createUserWithEmailAndPassword(first.auth, id + '@example.com', 'test-password-123');
-    await until(() => first.uid() === credentials.user.uid);
+    await until('First client restores the signed-in account', () => first.uid() === credentials.user.uid);
     expect([...store.secrets.keys()].some((key) => key.startsWith('code-kanban.firebase.'))).toBe(true);
     for (const subscription of first.context.subscriptions) subscription.dispose();
     first.dispose();
@@ -125,7 +125,7 @@ describe.skipIf(!enabled)('Firebase emulator client integration', () => {
     await Promise.all([owner.ready(), reader.ready()]);
     await createUserWithEmailAndPassword(owner.auth, 'owner-' + id + '@example.com', 'test-password-123');
     await createUserWithEmailAndPassword(reader.auth, 'reader-' + id + '@example.com', 'test-password-123');
-    await until(() => owner.info().connected && reader.info().connected);
+    await until('Owner and collaborator connect to Firestore', () => owner.info().connected && reader.info().connected);
     await owner.uploadNativeBoard(native(id), 'shared-migration-' + id);
     await owner.sync();
     const { window } = await import('./vscodeMock');
@@ -137,17 +137,17 @@ describe.skipIf(!enabled)('Firebase emulator client integration', () => {
     batch.update(policy, { grants: { [reader.uid()]: 'write' }, updatedAt: serverTimestamp() });
     batch.set(doc(owner.db, 'users', reader.uid(), 'sharedRoots', id), { boardId: id, updatedAt: serverTimestamp() });
     await batch.commit();
-    await until(() => reader.writable('shared:' + id));
+    await until('Collaborator receives write access', () => reader.writable('shared:' + id));
     const state = reader.snapshot('shared:' + id),
       edit = clone(state.board);
     edit.columns[0].cards[0].title = 'Collaborator update';
     await reader.write('shared:' + id, state.board, edit, state.records);
     await reader.flush();
-    await until(() => owner.get('shared:' + id).columns[0].cards[0].title === 'Collaborator update');
+    await until('Owner receives the live collaborator edit', () => owner.get('shared:' + id).columns[0].cards[0].title === 'Collaborator update');
     const downgrade = writeBatch(owner.db);
     downgrade.update(policy, { grants: { [reader.uid()]: 'read' }, updatedAt: serverTimestamp() });
     await downgrade.commit();
-    await until(() => !reader.writable('shared:' + id));
+    await until('Collaborator loses write access after the downgrade', () => !reader.writable('shared:' + id));
     await expect(reader.write('shared:' + id, edit, state.board, state.records)).rejects.toThrow('read-only');
   }, 30000);
 });
