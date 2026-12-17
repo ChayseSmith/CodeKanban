@@ -489,6 +489,14 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         private final boolean allowDrag;
         private View source,highlight; private TextView ghost;
         private boolean held,moved,cancelled,scrollScheduled,swiping,swipeReady; private float downX,downY,x,y; private long pickedUpAt;
+        private final Rect scrollBounds = new Rect();
+        private final int[] screenOrigin = new int[2];
+        private ScrollView dragScroll;
+        private View boardTargets;
+        private ViewTreeObserver.OnPreDrawListener revealTargets;
+        private int boardTargetHeight;
+        private long lastScrollFrame;
+        private float scrollRemainder;
         private final Runnable pickup=this::pickUpCard;
         private void pickUpCard(){
             if(cancelled||source==null||!source.isAttachedToWindow())return;
@@ -497,13 +505,36 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             source.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             source.setAlpha(.45f);
         }
-        private final Runnable scrollTick=new Runnable(){@Override public void run(){
-            scrollScheduled=false;if(!held||!moved||boardScroll==null)return;
-            Rect visible=new Rect();if(!screenBounds(boardScroll,visible))return;
-            int edge=dp(56), speed=dp(12), delta=y<visible.top+edge?-speed:y>visible.bottom-edge?speed:0;
-            if(delta==0)return;int before=boardScroll.getScrollY();boardScroll.scrollBy(0,delta);updateTarget();
-            if(boardScroll.getScrollY()!=before){scrollScheduled=true;boardScroll.postOnAnimation(this);}
-        }};
+        private final Runnable scrollTick = this::scrollDrag;
+        private float dragScrollSpeed() {
+            if (dragScroll == null || dragScroll != boardScroll || !held || !moved || revealTargets != null
+                    || !screenBounds(root,scrollBounds)) return 0f;
+            return DragAutoScroll.speedFraction(y,scrollBounds.top,scrollBounds.bottom) * dp(1600);
+        }
+        private void scheduleDragScroll() {
+            if (scrollScheduled || dragScrollSpeed() == 0f) return;
+            lastScrollFrame = android.os.SystemClock.uptimeMillis();
+            scrollRemainder = 0f;
+            scrollScheduled = true;
+            dragScroll.postOnAnimation(scrollTick);
+        }
+        private void scrollDrag() {
+            scrollScheduled = false;
+            float speed = dragScrollSpeed();
+            if (speed == 0f || !dragScroll.canScrollVertically(speed < 0 ? -1 : 1)) return;
+            long now = android.os.SystemClock.uptimeMillis();
+            if (scrollRemainder * speed < 0) scrollRemainder = 0f;
+            scrollRemainder += speed * Math.min(32L,now-lastScrollFrame) / 1000f;
+            lastScrollFrame = now;
+            int delta = (int)scrollRemainder;
+            scrollRemainder -= delta;
+            if (delta != 0) {
+                dragScroll.scrollBy(0,delta);
+                updateTarget();
+            }
+            scrollScheduled = true;
+            dragScroll.postOnAnimation(scrollTick);
+        }
         CardTouch(JSONObject board,JSONObject from,JSONObject card,TextView swipeIndicator,boolean allowDrag){
             this.board=board;this.from=from;this.card=card;
             this.swipeIndicator=swipeIndicator;this.allowDrag=allowDrag;
@@ -530,7 +561,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                         updateSwipe(view,dx);
                         return true;
                     }
-                    if(held&&moved){positionGhost();updateTarget();if(!scrollScheduled){scrollScheduled=true;boardScroll.postOnAnimation(scrollTick);}}
+                    if(held&&moved){positionGhost();updateTarget();scheduleDragScroll();}
                     return true;
                 case android.view.MotionEvent.ACTION_UP:
                     if(cancelled)return true;
@@ -584,18 +615,35 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             swipeReady=ready;
         }
         private void createGhost(){
-            if(dragBoardTargets!=null&&!dropBoards.isEmpty())dragBoardTargets.setVisibility(View.VISIBLE);
+            dragScroll = boardScroll;
+            if (dragBoardTargets != null && !dropBoards.isEmpty()) showBoardTargets();
             ghost=text(card.optString("title"),16,INK,true);pad(ghost,14);ghost.setBackground(shape(SURFACE,ACCENT));ghost.setElevation(dp(12));
             int width=Math.min(source.getWidth(),root.getWidth()-dp(32));
             ghost.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1,width),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(dp(100),View.MeasureSpec.AT_MOST));
             ghost.layout(0,0,ghost.getMeasuredWidth(),ghost.getMeasuredHeight());root.getOverlay().add(ghost);positionGhost();
         }
         private void positionGhost(){if(ghost==null)return;int[] loc=new int[2];root.getLocationOnScreen(loc);ghost.setTranslationX(x-loc[0]-ghost.getWidth()/2f);ghost.setTranslationY(y-loc[1]-ghost.getHeight()/2f);}
+        private void showBoardTargets() {
+            boardTargets = dragBoardTargets;
+            int scrollY = dragScroll.getScrollY();
+            revealTargets = () -> {
+                dragScroll.getViewTreeObserver().removeOnPreDrawListener(revealTargets);
+                revealTargets = null;
+                if (dragScroll != boardScroll || !held) return true;
+                // The board target panel is inserted above the columns. Keep the dragged column in place.
+                boardTargetHeight = boardTargets.getHeight();
+                dragScroll.scrollTo(0,scrollY + boardTargetHeight);
+                updateTarget();
+                scheduleDragScroll();
+                return true;
+            };
+            dragScroll.getViewTreeObserver().addOnPreDrawListener(revealTargets);
+            boardTargets.setVisibility(View.VISIBLE);
+        }
         private boolean screenBounds(View view, Rect bounds) {
-            if (!view.isShown() || !view.getLocalVisibleRect(bounds)) return false;
-            int[] location = new int[2];
-            view.getLocationOnScreen(location);
-            bounds.offset(location[0], location[1]);
+            if (!view.isShown() || !view.getGlobalVisibleRect(bounds)) return false;
+            view.getRootView().getLocationOnScreen(screenOrigin);
+            bounds.offset(screenOrigin[0],screenOrigin[1]);
             return true;
         }
         private void finishDrag(View view) {
@@ -647,9 +695,20 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         private void cleanup(){
             if(source!=null){source.removeCallbacks(pickup);source.setAlpha(1f);source.setTranslationX(0f);if(source.getParent()!=null)source.getParent().requestDisallowInterceptTouchEvent(false);}
             swipeIndicator.setVisibility(View.INVISIBLE);
-            if(boardScroll!=null)boardScroll.removeCallbacks(scrollTick);scrollScheduled=false;
+            if (dragScroll != null) {
+                dragScroll.removeCallbacks(scrollTick);
+                if (revealTargets != null) dragScroll.getViewTreeObserver().removeOnPreDrawListener(revealTargets);
+                revealTargets = null;
+                if (boardTargets != null) {
+                    boardTargets.setVisibility(View.GONE);
+                    dragScroll.scrollBy(0,-boardTargetHeight);
+                }
+            }
+            dragScroll = null;
+            boardTargets = null;
+            boardTargetHeight = 0;
+            scrollScheduled = false;
             highlightTarget(highlight,false);highlight=null;
-            if(dragBoardTargets!=null)dragBoardTargets.setVisibility(View.GONE);
             if(ghost!=null){root.getOverlay().remove(ghost);ghost=null;}held=false;
         }
     }
