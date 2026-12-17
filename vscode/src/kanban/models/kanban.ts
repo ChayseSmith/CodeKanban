@@ -11,7 +11,10 @@ import {
 } from '@mojotech/json-type-validation';
 import { uuid } from '../utils';
 
+export type ResourceTag = { id: string; name: string; description: string; color: string; updatedAt: number };
+
 export type Kanban = {
+  tags?: ResourceTag[];
   lists: List[];
   archive: { lists: Array<Pick<List, 'id' | 'title'>>; cards: Card[] };
   settings: Settings;
@@ -23,6 +26,7 @@ export type Settings = {
 };
 
 export type List = {
+  tags?: ResourceTag[];
   id: string;
   title: string;
   color?: string;
@@ -32,6 +36,7 @@ export type List = {
 export type ArchiveList = Pick<List, 'id' | 'title'>;
 
 export type Card = {
+  tags?: ResourceTag[];
   id: string;
   listId: string;
   title: string;
@@ -716,7 +721,12 @@ const commentDecoder: Decoder<Comment> = object({
   comment: string(),
 });
 
+const resourceTagsDecoder = optional(
+  array(object({ id: string(), name: string(), description: string(), color: string(), updatedAt: number() }))
+);
+
 const cardDecoder: Decoder<Card> = object({
+  tags: resourceTagsDecoder,
   storyPoints: optional(number()),
   priority: optional(number()),
   difficultyEstimation: optional(union(number(), constant(null)).map((value) => value ?? undefined)),
@@ -764,6 +774,7 @@ const cardDecoder: Decoder<Card> = object({
 });
 
 const listDecoder: Decoder<List> = object({
+  tags: resourceTagsDecoder,
   id: string(),
   title: string(),
   color: optional(string()),
@@ -781,6 +792,7 @@ const settingsDecoder: Decoder<Settings> = object({
 });
 
 const kanbanDecoder: Decoder<Kanban> = object({
+  tags: resourceTagsDecoder,
   lists: array(listDecoder),
   archive: object({
     lists: array(archiveListDecoder),

@@ -13,13 +13,14 @@ import java.util.function.Consumer;
 /** Native rule builder: repeatable conditions and actions, without requiring JSON editing. */
 final class AutomationEditor {
     private static final String[] TRIGGER_LABELS={"Work item created","Work item updated","Work item moved to a column","Conditions become true (including age)","Button tapped","Button double-tapped","Button long-pressed","Work item swiped left","Work item swiped right","Long swipe left (swipe and hold)","Long swipe right (swipe and hold)"};
-    private static final String[] FIELD_LABELS={"Column name","Previous column name","Item age (hours)","Column age (hours)","Title","Description","Labels","Priority","Story points","Difficulty","Due date overdue (true/false)","All tasks complete (true/false)","Recurring configured (true/false)"};
+    private static final String[] FIELD_LABELS={"Column name","Previous column name","Item age (hours)","Column age (hours)","Title","Description","Labels","Priority","Story points","Difficulty","Due date overdue (true/false)","All tasks complete (true/false)","Recurring configured (true/false)","Work item tag","Column tag","Board tag"};
     private static final String[] OP_LABELS={"Equals","Does not equal","Contains","At least","At most"};
-    private static final String[] ACTION_LABELS={"Set card accent color","Clear card accent color","Complete all tasks","Reopen all tasks","Add reminder after minutes","Add label","Set priority","Set story points","Set difficulty","Reset column age to zero","Set column age (hours)","Reset item age to zero","Set item age (hours)","Set title","Set description","Set due date (YYYY-MM-DD)","Clear due date","Move to column","Move to archive","Move to next column","Move to previous column"};
+    private static final String[] ACTION_LABELS={"Set card accent color","Clear card accent color","Complete all tasks","Reopen all tasks","Add reminder after minutes","Add label","Set priority","Set story points","Set difficulty","Reset column age to zero","Set column age (hours)","Reset item age to zero","Set item age (hours)","Set title","Set description","Set due date (YYYY-MM-DD)","Clear due date","Move to column","Move to archive","Move to next column","Move to previous column","Add tag to work item","Revoke tag from work item","Add tag to column","Revoke tag from column","Add tag to board","Revoke tag from board"};
     private final Activity activity;private final JSONObject data,rule;private final int ink,muted;private final Consumer<JSONObject> saved;
     private LinearLayout conditions,actions;private EditText name,buttonId;private Spinner scope,trigger,match,buttonSource;private CheckBox enabled;
     private final ArrayList<String> boardIds=new ArrayList<>();
-    private AutomationEditor(Activity activity,JSONObject data,JSONObject rule,int ink,int muted,Consumer<JSONObject> saved){this.activity=activity;this.data=data;this.rule=rule;this.ink=ink;this.muted=muted;this.saved=saved;}
+    private final Map<String,ResourceTags.Tag> tags;
+    private AutomationEditor(Activity activity,JSONObject data,JSONObject rule,int ink,int muted,Consumer<JSONObject> saved){this.activity=activity;this.data=data;this.rule=rule;this.ink=ink;this.muted=muted;this.saved=saved;this.tags=ResourceTags.catalog(data);}
     static void show(Activity activity,JSONObject data,JSONObject source,int ink,int muted,Consumer<JSONObject> saved){
         try{JSONObject rule=source==null?new JSONObject().put("id",UUID.randomUUID().toString()).put("name","").put("enabled",true).put("trigger","moved").put("match","all").put("conditions",new JSONArray()).put("actions",new JSONArray()):BoardTemplate.copy(source);
             new AutomationEditor(activity,data,rule,ink,muted,saved).open();
@@ -74,17 +75,57 @@ final class AutomationEditor {
     private void addButtons(JSONObject owner,String location,String source,List<String> names,List<String> ids,List<String> sources)throws JSONException{JSONArray buttons=owner.optJSONArray("buttons");if(buttons==null)return;for(int i=0;i<buttons.length();i++){JSONObject b=buttons.getJSONObject(i);names.add(b.optString("label")+" ["+b.optString("id")+"] · "+location);ids.add(b.optString("id"));sources.add(source);}}
     private void render(){try{
         conditions.removeAllViews();JSONArray cs=rule.getJSONArray("conditions");if(cs.length()==0)conditions.addView(text("No conditions: match every work item in scope.",14,muted));
-        for(int i=0;i<cs.length();i++){final int n=i;JSONObject c=cs.getJSONObject(i);TextView row=text(FIELD_LABELS[index(AutomationEngine.FIELDS,c.optString("field"))]+" "+OP_LABELS[index(AutomationEngine.OPS,c.optString("op"))].toLowerCase(Locale.ROOT)+" "+c.optString("value"),15,ink);conditions.addView(row);row.setOnClickListener(v->condition(c,n));}
+        for(int i=0;i<cs.length();i++){final int n=i;JSONObject c=cs.getJSONObject(i);TextView row=text(FIELD_LABELS[index(AutomationEngine.FIELDS,c.optString("field"))]+" "+OP_LABELS[index(AutomationEngine.OPS,c.optString("op"))].toLowerCase(Locale.ROOT)+" "+(AutomationEngine.tagField(c.optString("field"))==null?c.optString("value"):tagName(c.optString("value"))),15,ink);conditions.addView(row);row.setOnClickListener(v->condition(c,n));}
         actions.removeAllViews();JSONArray as=rule.getJSONArray("actions");if(as.length()==0)actions.addView(text("Add an action to finish this rule.",14,muted));
-        for(int i=0;i<as.length();i++){final int n=i;JSONObject a=as.getJSONObject(i);TextView row=text((i+1)+". "+ACTION_LABELS[index(AutomationEngine.ACTIONS,a.optString("type"))]+(a.optString("value").isEmpty()?"":": "+a.optString("value")),15,ink);actions.addView(row);row.setOnClickListener(v->action(a,n));}
+        for(int i=0;i<as.length();i++){final int n=i;JSONObject a=as.getJSONObject(i);TextView row=text((i+1)+". "+ACTION_LABELS[index(AutomationEngine.ACTIONS,a.optString("type"))]+(a.optString("value").isEmpty()?"":": "+(AutomationEngine.tagAction(a.optString("type"))==null?a.optString("value"):tagName(a.optString("value")))),15,ink);actions.addView(row);row.setOnClickListener(v->action(a,n));}
     }catch(JSONException e){throw new IllegalStateException(e);}}
     private void condition(JSONObject source,int position){
         LinearLayout form=vertical();form.setPadding(dp(20),dp(10),dp(20),dp(12));Spinner field=spinner(form,FIELD_LABELS,index(AutomationEngine.FIELDS,source==null?"column":source.optString("field"))),op=spinner(form,OP_LABELS,index(AutomationEngine.OPS,source==null?"eq":source.optString("op")));
         EditText value=input(form,source==null?"":source.optString("value"),"Comparison value");
+        String[] conditionTag={source!=null&&AutomationEngine.tagField(source.optString("field"))!=null?source.optString("value"):""};
+        Button tag=tagPicker(conditionTag[0],id->conditionTag[0]=id);
+        Spinner tagOp=spinner(form,new String[]{"Has tag","Does not have tag"},source!=null&&"ne".equals(source.optString("op"))?1:0);
+        form.addView(tag);
+        int columnButtonIndex=form.getChildCount();
         button(form,"Choose a column name",()->{try{Set<String> names=new LinkedHashSet<>();JSONArray boards=data.getJSONArray("boards");String boardId=boardIds.get(scope.getSelectedItemPosition());for(int b=0;b<boards.length();b++){JSONObject board=boards.getJSONObject(b);if(!boardId.isEmpty()&&!boardId.equals(board.optString("id")))continue;JSONArray columns=board.getJSONArray("columns");for(int c=0;c<columns.length();c++)names.add(columns.getJSONObject(c).optString("name"));}String[] options=names.toArray(new String[0]);new AlertDialog.Builder(activity).setTitle("Column name").setItems(options,(d,n)->{field.setSelection(0);op.setSelection(0);value.setText(options[n]);}).setNegativeButton("Cancel",null).show();}catch(JSONException e){value.setError(e.getMessage());}});
+        Runnable showTagCondition=()->{
+            boolean tagged=AutomationEngine.tagField(AutomationEngine.FIELDS[field.getSelectedItemPosition()])!=null;
+            tag.setVisibility(tagged?View.VISIBLE:View.GONE);
+            tagOp.setVisibility(tagged?View.VISIBLE:View.GONE);
+            value.setVisibility(tagged?View.GONE:View.VISIBLE);
+            op.setVisibility(tagged?View.GONE:View.VISIBLE);
+            form.getChildAt(columnButtonIndex).setVisibility(tagged?View.GONE:View.VISIBLE);
+        };
+        field.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            @Override public void onItemSelected(AdapterView<?> parent,View view,int index,long id){showTagCondition.run();}
+            @Override public void onNothingSelected(AdapterView<?> parent){}
+        });
+        showTagCondition.run();
         form.addView(text("For stale work items: Column age At least 48 hours (2 days). Column age resets to zero on every move, including returning to a previous column or moving to another board. Ordinary edits do not reset it. Use Conditions become true to check as time passes. Tap a condition or action to edit or remove it.",13,muted));
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Condition").setView(form).setNegativeButton("Cancel",null).setNeutralButton(position<0?null:"Remove",(d,w)->{rule.optJSONArray("conditions").remove(position);render();}).setPositiveButton("Done",null).create();
-        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{JSONObject c=new JSONObject().put("field",AutomationEngine.FIELDS[field.getSelectedItemPosition()]).put("op",AutomationEngine.OPS[op.getSelectedItemPosition()]).put("value",value.getText().toString());JSONArray cs=rule.getJSONArray("conditions");if(position<0)cs.put(c);else cs.put(position,c);render();dialog.dismiss();}catch(JSONException e){value.setError(e.getMessage());}}));dialog.show();
+        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{String selected=AutomationEngine.FIELDS[field.getSelectedItemPosition()];boolean tagged=AutomationEngine.tagField(selected)!=null;if(tagged&&conditionTag[0].isEmpty()){tag.setError("Choose a tag");return;}JSONObject c=new JSONObject().put("field",selected).put("op",tagged?(tagOp.getSelectedItemPosition()==0?"eq":"ne"):AutomationEngine.OPS[op.getSelectedItemPosition()]).put("value",tagged?conditionTag[0]:value.getText().toString());JSONArray cs=rule.getJSONArray("conditions");if(position<0)cs.put(c);else cs.put(position,c);render();dialog.dismiss();}catch(JSONException e){value.setError(e.getMessage());}}));dialog.show();
+    }
+    private String tagName(String id) {
+        ResourceTags.Tag tag=tags.get(id);
+        return tag==null?"Unavailable tag":tag.name();
+    }
+    private Button tagPicker(String initial,Consumer<String> selected) {
+        Button button=new Button(activity);
+        button.setText(initial.isEmpty()?"Choose tag":tagName(initial));
+        button.setOnClickListener(v->{
+            List<ResourceTags.Tag> choices=new ArrayList<>(tags.values());
+            String[] names=choices.stream().map(ResourceTags.Tag::name).toArray(String[]::new);
+            AlertDialog.Builder picker=new AlertDialog.Builder(activity).setTitle("Choose tag").setNegativeButton("Cancel",null);
+            if(choices.isEmpty())picker.setMessage("Create a tag in the Tags tab first.");
+            else picker.setItems(names,(d,index)->{
+                ResourceTags.Tag tag=choices.get(index);
+                button.setText(tag.name());
+                button.setError(null);
+                selected.accept(tag.id());
+            });
+            picker.show();
+        });
+        return button;
     }
     private static boolean actionNeedsValue(String type) {
         return !AutomationEngine.ARCHIVE.equals(type) && !AutomationEngine.MOVE_NEXT_COLUMN.equals(type)
@@ -93,8 +134,15 @@ final class AutomationEditor {
     private void action(JSONObject source,int position){
         LinearLayout form=vertical();form.setPadding(dp(20),dp(10),dp(20),dp(12));Spinner type=spinner(form,ACTION_LABELS,index(AutomationEngine.ACTIONS,source==null?"completeTasks":source.optString("type")));
         EditText value=input(form,source==null?"":source.optString("value"),"Column name, color, hours, minutes, text or date");
-        Runnable showValue = () -> value.setVisibility(actionNeedsValue(AutomationEngine.ACTIONS[type.getSelectedItemPosition()])
-                ? View.VISIBLE : View.GONE);
+        String[] chosenTag={source!=null&&AutomationEngine.tagAction(source.optString("type"))!=null?source.optString("value"):""};
+        Button tag=tagPicker(chosenTag[0],id->chosenTag[0]=id);
+        form.addView(tag);
+        Runnable showValue = () -> {
+            String action=AutomationEngine.ACTIONS[type.getSelectedItemPosition()];
+            boolean tagged=AutomationEngine.tagAction(action)!=null;
+            tag.setVisibility(tagged?View.VISIBLE:View.GONE);
+            value.setVisibility(!tagged&&actionNeedsValue(action)?View.VISIBLE:View.GONE);
+        };
         type.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int index, long id) { showValue.run(); }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
@@ -102,6 +150,6 @@ final class AutomationEditor {
         showValue.run();
         form.addView(text("Reset column age restarts its stale timer at zero. Set age uses hours, including decimals (0.5 = 30 minutes). Reset age, clear color, clear due date and complete/reopen tasks need no value. Move to column uses a unique column name on the current board. Next and previous use the order of columns on the board. Move to archive ends automation processing for that item. Color: #EF4444. Reminder delay: minutes. Due date: YYYY-MM-DD. Add Clear card accent color and Reset column age to the same button rule to clear staleness until it ages again.",13,muted));
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Action").setView(form).setNegativeButton("Cancel",null).setNeutralButton(position<0?null:"Remove",(d,w)->{rule.optJSONArray("actions").remove(position);render();}).setPositiveButton("Done",null).create();
-        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{String selected=AutomationEngine.ACTIONS[type.getSelectedItemPosition()];JSONObject a=new JSONObject().put("type",selected).put("value",actionNeedsValue(selected)?value.getText().toString().trim():"");JSONArray as=rule.getJSONArray("actions");if(position<0)as.put(a);else as.put(position,a);render();dialog.dismiss();}catch(JSONException e){value.setError(e.getMessage());}}));dialog.show();
+        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{String selected=AutomationEngine.ACTIONS[type.getSelectedItemPosition()];if(AutomationEngine.tagAction(selected)!=null&&chosenTag[0].isEmpty()){tag.setError("Choose a tag");return;}JSONObject a=new JSONObject().put("type",selected).put("value",AutomationEngine.tagAction(selected)!=null?chosenTag[0]:actionNeedsValue(selected)?value.getText().toString().trim():"");JSONArray as=rule.getJSONArray("actions");if(position<0)as.put(a);else as.put(position,a);render();dialog.dismiss();}catch(JSONException e){value.setError(e.getMessage());}}));dialog.show();
     }
 }

@@ -87,6 +87,7 @@ const labels = (value: any, original: Json[]) =>
         );
 export function toExtension(board: Json): Json {
   const source = clone(board.templateData ?? {});
+  source.tags = Array.isArray(board.tags) ? clone(board.tags) : undefined;
   const settings = source.settings ?? { labels: [] };
   const known = settings.labels ?? [];
   const projectColumn = (column: Json) => ({
@@ -94,6 +95,7 @@ export function toExtension(board: Json): Json {
     id: column.id,
     title: column.name,
     color: column.color || undefined,
+    tags: Array.isArray(column.tags) ? clone(column.tags) : undefined,
     cards: (column.cards ?? []).map((card: Json) => {
       const original = clone(card.templateData ?? {}),
         result: Json = {
@@ -102,6 +104,7 @@ export function toExtension(board: Json): Json {
           listId: column.id,
           title: card.title ?? '',
           description: card.description ?? '',
+          tags: Array.isArray(card.tags) ? clone(card.tags) : undefined,
           labels: labels(card.labels, original.labels ?? known),
           checkboxes: (card.tasks ?? []).map((task: Json) => ({
             id: task.id,
@@ -168,6 +171,7 @@ const cardFields = [
   'title',
   'description',
   'labels',
+  'tags',
   'checkboxes',
   'comments',
   'reminders',
@@ -214,6 +218,7 @@ export function fromExtension(source: Json, previous: Json, device: string, stam
   const oldCards = new Map<string, { card: Json; column: string }>();
   for (const column of previous.columns ?? [])
     for (const card of column.cards ?? []) oldCards.set(card.id, { card, column: column.id });
+  if (Array.isArray(source.tags)) board.tags = clone(source.tags);
   board.templateData = clone(previous.templateData ?? {});
   if (
     !previous.templateData ||
@@ -246,6 +251,7 @@ export function fromExtension(source: Json, previous: Json, device: string, stam
         title: list.title,
         ...(list.color ? { color: list.color } : {}),
       };
+    if (Array.isArray(list.tags)) column.tags = clone(list.tags);
     column.cards = (list.cards ?? []).map((item: Json) => {
       const prior = oldCards.get(item.id) ?? previous.vscodeArchivedNative?.[item.id];
       if (
@@ -269,6 +275,7 @@ export function fromExtension(source: Json, previous: Json, device: string, stam
         })),
         templateData: { ...clone(prior?.card.templateData ?? {}), ...clone(item) },
       };
+      if (Array.isArray(item.tags)) card.tags = clone(item.tags);
       for (const field of cardFields) if (item[field] === undefined) delete card.templateData[field];
       for (const [native, field] of [
         ['points', 'storyPoints'],

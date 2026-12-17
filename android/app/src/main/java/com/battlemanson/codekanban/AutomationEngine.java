@@ -9,11 +9,11 @@ final class AutomationEngine {
     static final String LONG_SWIPE_LEFT="longSwipeLeft", LONG_SWIPE_RIGHT="longSwipeRight";
     static final long QUICK_SWIPE_MS=1500;
     static final String[] TRIGGERS={"created","updated","moved","conditions","buttonTap","buttonDoubleTap","buttonLongPress",SWIPE_LEFT,SWIPE_RIGHT,LONG_SWIPE_LEFT,LONG_SWIPE_RIGHT};
-    static final String[] FIELDS={"column","previousColumn","ageHours","columnAgeHours","title","description","labels","priority","points","difficulty","overdue","tasksComplete","recurring"};
+    static final String[] FIELDS={"column","previousColumn","ageHours","columnAgeHours","title","description","labels","priority","points","difficulty","overdue","tasksComplete","recurring","itemTag","columnTag","boardTag"};
     static final String[] OPS={"eq","ne","contains","gte","lte"};
     static final String ARCHIVE = "archive";
     static final String MOVE_NEXT_COLUMN = "moveToNextColumn", MOVE_PREVIOUS_COLUMN = "moveToPreviousColumn";
-    static final String[] ACTIONS={"color","clearColor","completeTasks","reopenTasks","reminder","label","priority","points","difficulty","resetColumnAge","setColumnAgeHours","resetItemAge","setItemAgeHours","title","description","due","clearDue","moveToColumn",ARCHIVE,MOVE_NEXT_COLUMN,MOVE_PREVIOUS_COLUMN};
+    static final String[] ACTIONS={"color","clearColor","completeTasks","reopenTasks","reminder","label","priority","points","difficulty","resetColumnAge","setColumnAgeHours","resetItemAge","setItemAgeHours","title","description","due","clearDue","moveToColumn",ARCHIVE,MOVE_NEXT_COLUMN,MOVE_PREVIOUS_COLUMN,"addItemTag","removeItemTag","addColumnTag","removeColumnTag","addBoardTag","removeBoardTag"};
     static final class Item {
         final JSONObject board,card;
         JSONObject column;
@@ -49,6 +49,7 @@ final class AutomationEngine {
         if(actions.length()==0)throw new JSONException("Add at least one action.");
         for(int i=0;i<conditions.length();i++){JSONObject c=conditions.getJSONObject(i);String field=c.getString("field"),op=c.getString("op");
             if(!Arrays.asList(FIELDS).contains(field)||!Arrays.asList(OPS).contains(op))throw new JSONException("Unsupported condition.");
+            if(tagField(field)!=null&&(!Arrays.asList("eq","ne").contains(op)||c.getString("value").isEmpty()))throw new JSONException("Choose a tag and whether it is assigned.");
             if(numeric(field)){double v=number(c.getString("value"));if(!Double.isFinite(v)||v<0)throw new JSONException("Numeric conditions require a non-negative number.");if(!Arrays.asList("eq","ne","gte","lte").contains(op))throw new JSONException("Choose a numeric comparison.");}
             else if(!Arrays.asList("eq","ne","contains").contains(op))throw new JSONException("Choose a text comparison.");
         }
@@ -57,9 +58,33 @@ final class AutomationEngine {
             if(Arrays.asList("reminder","priority","points","difficulty").contains(type)){double n=number(v);if(!Double.isFinite(n)||n<0||(type.equals("reminder")&&(n<1||n>525600)))throw new JSONException("Use a non-negative number; reminder delay must be 1–525600 minutes.");}
             if(type.equals("setColumnAgeHours")||type.equals("setItemAgeHours")){double hours=number(v);if(!Double.isFinite(hours)||hours<0||hours>876000)throw new JSONException("Age must be between 0 and 876000 hours (100 years).");}
             if(type.equals("title")&&v.trim().isEmpty())throw new JSONException("Work item titles cannot be empty.");
+            if(tagAction(type)!=null&&v.isEmpty())throw new JSONException("Choose a tag.");
             if(type.equals("moveToColumn")&&v.trim().isEmpty())throw new JSONException("Enter the destination column name.");
             if(type.equals("due"))try{java.time.LocalDate.parse(v);}catch(Exception e){throw new JSONException("Due dates must use YYYY-MM-DD.");}
             if(type.equals("label")&&(v.trim().isEmpty()||v.contains(",")))throw new JSONException("Enter one non-empty label without commas.");
+        }
+    }
+    static ResourceTags.Scope tagField(String field) {
+        switch(field) {
+            case "itemTag": return ResourceTags.Scope.ITEM;
+            case "columnTag": return ResourceTags.Scope.COLUMN;
+            case "boardTag": return ResourceTags.Scope.BOARD;
+            default: return null;
+        }
+    }
+    static ResourceTags.Scope tagAction(String action) {
+        switch(action) {
+            case "addItemTag": case "removeItemTag": return ResourceTags.Scope.ITEM;
+            case "addColumnTag": case "removeColumnTag": return ResourceTags.Scope.COLUMN;
+            case "addBoardTag": case "removeBoardTag": return ResourceTags.Scope.BOARD;
+            default: return null;
+        }
+    }
+    private static JSONObject tagTarget(Item item,ResourceTags.Scope scope) {
+        switch(scope) {
+            case BOARD: return item.board;
+            case COLUMN: return item.column;
+            default: return item.card;
         }
     }
     private static boolean numeric(String field){return Arrays.asList("ageHours","columnAgeHours","priority","points","difficulty").contains(field);}
@@ -121,6 +146,10 @@ final class AutomationEngine {
         return run(draft,baseline,now,device,button,null,canWrite);
     }
     static boolean run(JSONObject draft,JSONObject baseline,long now,String device,BoardButtons.Event button,Swipe swipe,java.util.function.Predicate<String> canWrite)throws JSONException{
+        return run(draft,baseline,now,device,button,swipe,canWrite,canWrite);
+    }
+    static boolean run(JSONObject draft,JSONObject baseline,long now,String device,BoardButtons.Event button,Swipe swipe,
+                       java.util.function.Predicate<String> canWrite,java.util.function.Predicate<String> canEditBoard)throws JSONException{
         if(button!=null&&!BoardButtons.exists(draft,button))throw new JSONException("The pressed button no longer exists.");
         String original=draft.toString();List<Item> old=items(baseline),current=items(draft);
         for(Item item:current){if(!canWrite.test(item.board.optString("id")))continue;Item before=previous(item,old,current);if(!item.card.has("createdAt"))item.card.put("createdAt",now);
@@ -130,6 +159,7 @@ final class AutomationEngine {
         JSONObject eventSnapshot=BoardTemplate.copy(draft);List<Item> events=items(eventSnapshot);JSONArray rules=draft.optJSONArray("automations");if(rules==null)return !original.equals(draft.toString());
         JSONObject state=draft.optJSONObject("automationState");if(state==null){state=new JSONObject();draft.put("automationState",state);}
         Set<String> activeRules=new HashSet<>(), archived=new HashSet<>();
+        Map<String,ResourceTags.Tag> tags=null;
         for(int r=0;r<rules.length();r++){JSONObject rule=rules.getJSONObject(r);String rid=rule.optString("id");activeRules.add(rid);
             if(!rule.optBoolean("enabled",true)){state.remove(rid);continue;}
             try{validate(rule);}catch(JSONException invalid){rule.put("error",invalid.getMessage());continue;}
@@ -157,6 +187,18 @@ final class AutomationEngine {
                         archived.add(key);
                         applied = true;
                         break;
+                    }
+                    ResourceTags.Scope tagScope=tagAction(type);
+                    if(tagScope!=null){
+                        if(tagScope==ResourceTags.Scope.BOARD&&!canEditBoard.test(target.board.optString("id")))continue;
+                        if(tags==null)tags=ResourceTags.catalog(draft);
+                        ResourceTags.Tag tag=tags.get(action.optString("value"));
+                        if(tag!=null){
+                            boolean changed=ResourceTags.assign(tagTarget(target,tagScope),tag,type.startsWith("add"));
+                            if(changed)ResourceTags.define(draft,tag);
+                            applied|=changed;
+                        }
+                        continue;
                     }
                     switch (type) {
                         case "moveToColumn": applied |= moveToColumn(target,action.optString("value").trim(),now); break;
@@ -186,6 +228,11 @@ final class AutomationEngine {
     }
     private static boolean condition(JSONObject condition,Item item,Item before,long now)throws JSONException{
         String field=condition.getString("field"),op=condition.getString("op"),wanted=condition.getString("value"),value;
+        ResourceTags.Scope tagScope=tagField(field);
+        if(tagScope!=null){
+            boolean assigned=ResourceTags.has(tagTarget(item,tagScope),wanted);
+            return op.equals("eq")==assigned;
+        }
         switch(field){
             case "column":value=item.column.optString("name");break;
             case "previousColumn":value=before==null?"":before.column.optString("name");break;
@@ -246,7 +293,7 @@ final class AutomationEngine {
     /** Adopt evaluated fields after the atomic write, preserving live card/task references. */
     static void adopt(JSONObject live,JSONObject saved)throws JSONException{
         Map<String,Item> byKey=new HashMap<>();for(Item item:items(saved))byKey.put(item.key(),item);
-        String[] fields={"createdAt","columnEnteredAt","automationColor","priority","points","difficulty","labels","reminders","title","description","due","iteration"};
+        String[] fields={"createdAt","columnEnteredAt","automationColor","priority","points","difficulty","labels","reminders","title","description","due","iteration",ResourceTags.TAGS};
         Map<String,JSONObject> liveCards=new HashMap<>();
         for(Item item:items(live)){liveCards.put(item.key(),item.card);Item result=byKey.get(item.key());if(result==null)continue;for(String field:fields)if(result.card.has(field))item.card.put(field,result.card.get(field));else item.card.remove(field);
             JSONArray tasks=item.card.optJSONArray("tasks"),savedTasks=result.card.optJSONArray("tasks");if(tasks!=null&&savedTasks!=null)for(int i=0;i<tasks.length()&&i<savedTasks.length();i++)tasks.getJSONObject(i).put("done",savedTasks.getJSONObject(i).optBoolean("done"));
@@ -256,12 +303,14 @@ final class AutomationEngine {
         if(liveBoards!=null&&savedBoards!=null)for(int b=0;b<liveBoards.length();b++){
             JSONObject board=liveBoards.getJSONObject(b);
             JSONObject savedBoard = savedBoards.getJSONObject(b);
+            board.put(ResourceTags.TAGS,savedBoard.opt(ResourceTags.TAGS));
             if (WorkItemArchive.cards(savedBoard).length() > WorkItemArchive.cards(board).length()) {
                 board.put("templateData", savedBoard.getJSONObject("templateData"));
                 board.put("vscodeArchivedNative", savedBoard.getJSONObject("vscodeArchivedNative"));
             }
             JSONArray liveColumns=board.getJSONArray("columns"),savedColumns=savedBoard.getJSONArray("columns");
             for(int c=0;c<liveColumns.length();c++){
+                liveColumns.getJSONObject(c).put(ResourceTags.TAGS,savedColumns.getJSONObject(c).opt(ResourceTags.TAGS));
                 JSONArray liveColumn=liveColumns.getJSONObject(c).getJSONArray("cards");
                 JSONArray savedColumn=savedColumns.getJSONObject(c).getJSONArray("cards");
                 for(int i=0;i<savedColumn.length();i++){
@@ -272,6 +321,7 @@ final class AutomationEngine {
                 for(int i=liveColumn.length()-1;i>=savedColumn.length();i--)liveColumn.remove(i);
             }
         }
+        if(saved.has(ResourceTags.DEFINITIONS))live.put(ResourceTags.DEFINITIONS,saved.get(ResourceTags.DEFINITIONS));
         if(saved.has("automationState"))live.put("automationState",saved.get("automationState"));
         if(saved.has("automations"))live.put("automations",saved.get("automations"));
     }

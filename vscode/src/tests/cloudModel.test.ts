@@ -58,6 +58,27 @@ const native = () => ({
   ],
 });
 describe('Android-compatible cloud data', () => {
+  it('preserves resource tags through extension decoding and edits', async () => {
+    const tags = [{ id: 'review', name: 'Review', description: 'Needs review', color: '#123456', updatedAt: 42 }];
+    const board = { ...native(), tags };
+    const column = { ...board.columns[0], tags };
+    const card = { ...column.cards[0], tags };
+    const previous = { ...board, columns: [{ ...column, cards: [card] }] };
+    const { fromJson } = await import('../kanban/models/kanban');
+    const extension = await fromJson(JSON.stringify(toExtension(previous)));
+    expect(extension.tags).toEqual(tags);
+    expect(extension.lists[0].tags).toEqual(tags);
+    expect(extension.lists[0].cards[0].tags).toEqual(tags);
+
+    delete extension.tags;
+    delete extension.lists[0].tags;
+    delete extension.lists[0].cards[0].tags;
+    extension.lists[0].cards[0].title = 'Edited by an older extension';
+    const updated = fromExtension(extension, previous, 'extension');
+    expect(updated.tags).toEqual(tags);
+    expect(updated.columns[0].tags).toEqual(tags);
+    expect(updated.columns[0].cards[0]).toMatchObject({ tags, title: 'Edited by an older extension' });
+  });
   it('saves board settings other than labels', () => {
     const board = native(),
       source = toExtension(board);

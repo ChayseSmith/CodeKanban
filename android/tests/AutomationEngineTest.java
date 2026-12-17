@@ -103,7 +103,46 @@ public final class AutomationEngineTest {
         check(card(data) == item && item.getLong("columnEnteredAt") == NOW+3, "Previous moves back and timestamps the move");
     }
 
+    static void tagAutomations() throws Exception {
+        JSONObject live = fixture();
+        ResourceTags.Tag tag = new ResourceTags.Tag("review", "Review", "Needs review", "#123456", NOW);
+        ResourceTags.define(live, tag);
+        JSONArray conditions = new JSONArray().put(condition("itemTag", "ne", tag.id()))
+                .put(condition("columnTag", "ne", tag.id())).put(condition("boardTag", "ne", tag.id()));
+        JSONArray additions = new JSONArray().put(action("addItemTag", tag.id()))
+                .put(action("addColumnTag", tag.id())).put(action("addBoardTag", tag.id()));
+        live.getJSONArray("automations").put(rule("swipeLeft", conditions, additions));
+        AutomationEngine.Swipe swipe = new AutomationEngine.Swipe("board", "item", "swipeLeft");
+        JSONObject restricted = BoardTemplate.copy(live);
+        check(AutomationEngine.run(restricted, live, NOW, "test", null, swipe, id -> true, id -> false),
+                "a board writer can tag columns and work items");
+        check(ResourceTags.targets(restricted).stream().filter(target -> ResourceTags.has(target.resource(), tag.id()))
+                .count() == 2, "board tags require board settings permission");
+
+        JSONObject tagged = BoardTemplate.copy(live);
+        check(AutomationEngine.run(tagged, live, NOW, "test", null, swipe, id -> true), "swipe adds tags");
+        check(ResourceTags.targets(tagged).stream().filter(target -> ResourceTags.has(target.resource(), tag.id()))
+                .count() == 3, "all three resource scopes are tagged");
+        JSONObject archived = BoardTemplate.copy(tagged);
+        WorkItemArchive.archive(archived.getJSONArray("boards").getJSONObject(0), "item", NOW);
+        check(ResourceTags.targets(archived).stream().anyMatch(target -> target.archived()
+                && ResourceTags.has(target.resource(), tag.id())), "tagged archive items stay discoverable");
+
+        JSONArray required = new JSONArray().put(condition("itemTag", "eq", tag.id()))
+                .put(condition("columnTag", "eq", tag.id())).put(condition("boardTag", "eq", tag.id()));
+        JSONArray removals = new JSONArray().put(action("removeItemTag", tag.id()))
+                .put(action("removeColumnTag", tag.id())).put(action("removeBoardTag", tag.id()));
+        tagged.put("automations", new JSONArray().put(rule("swipeLeft", required, removals)));
+        JSONObject untagged = BoardTemplate.copy(tagged);
+        check(AutomationEngine.run(untagged, tagged, NOW+1, "test", null, swipe, id -> true),
+                "a swipe requiring all three assignments removes them");
+        check(ResourceTags.targets(untagged).stream().noneMatch(target -> ResourceTags.has(target.resource(), tag.id())),
+                "all three assignments are removed");
+        check(ResourceTags.catalog(untagged).containsKey(tag.id()), "removing assignments retains the definition");
+    }
+
     public static void main(String[] args)throws Exception{
+        tagAutomations();
         longSwipes();
         adjacentColumnMoves();
         swipeAutomations();

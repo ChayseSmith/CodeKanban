@@ -32,6 +32,8 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private final Map<String,WorkItemQuery> boardQueries=new HashMap<>();private final Set<String> expandedQueries=new HashSet<>();
     private CloudSharing sharing;
     private CloudSync cloudSync;private boolean applyingCloud,cloudExpanded;private TextView cloudStatusLabel;
+    private Map<String,ResourceTags.Tag> visibleTags = Collections.emptyMap();
+    private String selectedTag = "";
     private int INK, MUTED, ACCENT, BG, SURFACE, BORDER; private boolean dark;
     private BoardButtons.Event pendingButtonEvent;
     private AutomationEngine.Swipe pendingSwipe;
@@ -159,7 +161,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                                   BoardButtons.Event button, AutomationEngine.Swipe swipe) throws JSONException {
         java.util.function.Predicate<String> canWrite = id -> sharing == null || sharing.writable(id);
         boolean changed = AutomationEngine.run(draft, baseline, now, ReminderSubscriptions.device(this),
-                button, swipe, canWrite);
+                button, swipe, canWrite, id -> sharing == null || sharing.owner(id));
         return RecurringWorkItems.resetDue(draft, now, canWrite) || changed;
     }
     private void evaluateAutomations(){
@@ -194,7 +196,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private void pad(View v,int n){v.setPadding(dp(n),dp(n),dp(n),dp(n));}
     private TextView action(String title,Runnable r){TextView t=text(title,15,ACCENT,true);pad(t,12);t.setGravity(Gravity.CENTER);t.setOnClickListener(v->r.run());return t;}
-    private void show(){dropColumns.clear();dropBoards.clear();cardViews.clear();dragBoardTargets=null;betaBuildRow=null;if(data==null){betaBuildStatus.bind(null);return;}root=vertical();root.setBackgroundColor(BG);
+    private void show(){dropColumns.clear();dropBoards.clear();cardViews.clear();dragBoardTargets=null;betaBuildRow=null;if(data==null){betaBuildStatus.bind(null);return;}visibleTags=ResourceTags.catalog(data);root=vertical();root.setBackgroundColor(BG);
         root.setOnApplyWindowInsetsListener((view,insets)->{
             int left,top,right,bottom;
             if(android.os.Build.VERSION.SDK_INT>=30){
@@ -212,13 +214,13 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         LinearLayout identity=vertical();identity.setGravity(Gravity.RIGHT);brandRow.addView(identity);
         if(ViewAs.active()){TextView viewing=action("\uD83D\uDC41  "+ViewAs.email(),()->{});viewing.setOnClickListener(this::viewingMenu);viewing.setTextSize(12);viewing.setMaxWidth(dp(250));viewing.setMaxLines(1);viewing.setEllipsize(android.text.TextUtils.TruncateAt.END);viewing.setContentDescription("Viewing as "+ViewAs.email()+". Open viewing options");identity.addView(viewing);}
         if("beta".equals(getSharedPreferences("app_updates",MODE_PRIVATE).getString("channel","stable"))){TextView build=text("Build "+BuildConfig.VERSION_CODE,12,MUTED,false);build.setGravity(Gravity.RIGHT);identity.addView(build);}
-        String title=tab.equals("boards")?(board()==null?"Your boards":board().optString("name")):tab.equals("all")?"Across boards":tab.equals("reminders")?"Reminders":tab.equals("automations")?"Automations":"Settings";
-        LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);header.addView(titleRow);if(tab.equals("boards")&&board()!=null){TextView icon=boardIcon(board(),22);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(36),dp(36));p.rightMargin=dp(10);titleRow.addView(icon,p);}TextView h=text(title,27,INK,true);titleRow.addView(h,new LinearLayout.LayoutParams(0,-2,1));TextView sub=text(tab.equals("boards")?(board()==null?"Organize work, your way":"Board · "+path(board())):tab.equals("all")?"Work items from every board":tab.equals("reminders")?"Manage alerts on this device":tab.equals("automations")?"Rules for your boards and work items":"Appearance, templates, updates and backups",13,MUTED,false);header.addView(sub);
+        String title=tab.equals("boards")?(board()==null?"Your boards":board().optString("name")):tab.equals("all")?"Across boards":tab.equals("tags")?"Tags":tab.equals("reminders")?"Reminders":tab.equals("automations")?"Automations":"Settings";
+        LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);header.addView(titleRow);if(tab.equals("boards")&&board()!=null){TextView icon=boardIcon(board(),22);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(36),dp(36));p.rightMargin=dp(10);titleRow.addView(icon,p);}TextView h=text(title,27,INK,true);titleRow.addView(h,new LinearLayout.LayoutParams(0,-2,1));TextView sub=text(tab.equals("boards")?(board()==null?"Organize work, your way":"Board · "+path(board())):tab.equals("all")?"Work items from every board":tab.equals("tags")?"Organize boards, columns and work items":tab.equals("reminders")?"Manage alerts on this device":tab.equals("automations")?"Rules for your boards and work items":"Appearance, templates, updates and backups",13,MUTED,false);header.addView(sub);
         HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);LinearLayout nav=new LinearLayout(this);scroll.addView(nav);header.addView(scroll);
-        nav.addView(action("Boards",()->{if(tab.equals("boards"))current="";tab="boards";show();}));nav.addView(action("All work",()->{tab="all";show();}));nav.addView(action("Reminders",()->{tab="reminders";show();}));nav.addView(action("Automations",()->{tab="automations";show();}));nav.addView(action("Settings",()->{tab="settings";show();}));
+        nav.addView(action("Boards",()->{if(tab.equals("boards"))current="";tab="boards";show();}));nav.addView(action("All work",()->{tab="all";show();}));nav.addView(action("Tags",()->{tab="tags";selectedTag="";show();}));nav.addView(action("Reminders",()->{tab="reminders";show();}));nav.addView(action("Automations",()->{tab="automations";show();}));nav.addView(action("Settings",()->{tab="settings";show();}));
         ScrollView sv=new ScrollView(this);boardScroll=sv;sv.setFillViewport(true);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));content=vertical();content.setPadding(dp(16),dp(16),dp(16),dp(28));sv.addView(content);
         if(ViewAs.active()&&!ViewAs.guest()&&!cloudSync.linked()){empty("Connecting to the viewed user’s boards…\n"+cloudSync.status());button("Retry connection",()->cloudSync.link(ViewAs.uploadOnConnect()));betaBuildStatus.bind(null);return;}
-        if(tab.equals("settings"))settings();else if(tab.equals("all"))all();else if(tab.equals("reminders"))remindersView();else if(tab.equals("automations"))automationsView();else if(board()==null)boards();else boardView();
+        if(tab.equals("settings"))settings();else if(tab.equals("all"))all();else if(tab.equals("tags"))tagsView();else if(tab.equals("reminders"))remindersView();else if(tab.equals("automations"))automationsView();else if(board()==null)boards();else boardView();
         betaBuildStatus.bind(betaBuildRow);
         if(preferenceRanking!=null)root.post(()->{if(hasWindowFocus())preferenceRanking.resume();});
     }
@@ -254,6 +256,8 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private JSONObject newColumn(String name,String color){return put(put(put(put(obj(),"id",id()),"name",name),"color",color),"cards",arr());}
     private void boardView(){dropColumns.clear();dropBoards.clear();cardViews.clear();JSONObject b=board();if(b==null){current="";show();return;}String bid=current;
         LinearLayout row=new LinearLayout(this);row.addView(action("‹ Back",()->{if(b.optString("parent").isEmpty()){current="";show();}else openBoard(b.optString("parent"));}));row.addView(action("+ Nested board",()->newBoard(bid)));row.addView(action("⋮",()->boardMenu(b)));content.addView(row);
+        renderTagChips(content,b);
+        if(canTag(b,ResourceTags.Scope.BOARD))content.addView(action("Manage board tags",()->chooseTags(b,null,b,ResourceTags.Scope.BOARD)));
         TextView buttonsToggle=action((b.optBoolean("boardButtonsCollapsed",true)?"▸":"▾")+"  Board buttons",()->{boolean before=b.optBoolean("boardButtonsCollapsed",true);put(b,"boardButtonsCollapsed",!before);if(!save())put(b,"boardButtonsCollapsed",before);refreshKeepingScroll();});buttonsToggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);buttonsToggle.setContentDescription((b.optBoolean("boardButtonsCollapsed",true)?"Expand":"Collapse")+" Board buttons");content.addView(buttonsToggle);
         if(!b.optBoolean("boardButtonsCollapsed",true)){LinearLayout controls=vertical();content.addView(controls);renderCustomButtons(controls,b,"board",b);}
         JSONArray boards=array(data,"boards");boolean children=false;for(int i=0;i<boards.length();i++){JSONObject child=at(boards,i);if(bid.equals(child.optString("parent"))){if(!children)section("Nested boards");children=true;boardTile(child);}}
@@ -297,6 +301,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         LinearLayout body=vertical();box.addView(body);body.setVisibility(c.optBoolean("collapsed")?View.GONE:View.VISIBLE);
         head.setContentDescription((c.optBoolean("collapsed")?"Expand ":"Collapse ")+c.optString("name"));
         head.setOnClickListener(v->{boolean was=c.optBoolean("collapsed"),next=!was;put(c,"collapsed",next);if(!save()){put(c,"collapsed",was);return;}body.setVisibility(next?View.GONE:View.VISIBLE);toggle.setText(next?"▸  ":"▾  ");head.setContentDescription((next?"Expand ":"Collapse ")+c.optString("name"));});
+        renderTagChips(body,c);
         renderCustomButtons(body,b,"column",c);
         for(WorkItemQuery.Row match:matches){JSONObject card=match.card;LinearLayout cardView=boardCard(b,c,card);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(7);body.addView(swipeableCard(cardView,b,c,card,!boardQuery(b).active()),p);cardViews.put(card.optString("id"),cardView);}
     }
@@ -322,6 +327,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private LinearLayout boardCard(JSONObject board,JSONObject column,JSONObject card){
         LinearLayout view=vertical();view.setPadding(dp(12),dp(12),dp(12),dp(12));view.setBackground(workItemBackground(card,0));
         TextView title=text(card.optString("title"),16,INK,true);view.addView(title);
+        renderTagChips(view,card);
         String description=card.optString("description","").split("\\n",-1)[0].trim();if(!description.isEmpty()){TextView snippet=text(description,14,MUTED,false);snippet.setMaxLines(2);snippet.setEllipsize(android.text.TextUtils.TruncateAt.END);snippet.setPadding(0,dp(5),0,0);view.addView(snippet);}
         String labels=card.optString("labels","").trim();if(!labels.isEmpty()){TextView tags=text("Labels  "+labels,13,ACCENT,true);tags.setPadding(0,dp(7),0,0);view.addView(tags);}
         StringBuilder detail=new StringBuilder();appendCardField(detail,"Due",card.optString("due"));appendCardField(detail,"Points",card.optString("points"));appendCardField(detail,"Priority",card.optString("priority"));appendCardField(detail,"Difficulty",card.optString("difficulty"));
@@ -366,7 +372,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         new AlertDialog.Builder(this).setTitle(task.optString("title")).setItems(new String[]{"Convert to work item","Delete task"},(d,n)->{if(n==0)convert.run();else delete.run();}).show();
     }
     private void cardMenu(JSONObject b,JSONObject c,JSONObject card){if(sharing!=null&&!sharing.writable(b.optString("id"))){editCard(b,c,card);return;}
-        boolean child=!card.optString("parentId").isEmpty();ArrayList<String> actions=new ArrayList<>(Arrays.asList("Edit","Move to column","Move to board","Set or clear parent","Convert task to work item","Convert work item to task","Manage buttons"));if(child)actions.add("Transpose");actions.add("Archive");actions.add("Delete");
+        boolean child=!card.optString("parentId").isEmpty();ArrayList<String> actions=new ArrayList<>(Arrays.asList("Edit","Move to column","Move to board","Set or clear parent","Convert task to work item","Convert work item to task","Manage buttons"));if(child)actions.add("Transpose");actions.add("Manage tags");actions.add("Archive");actions.add("Delete");
         new AlertDialog.Builder(this).setTitle(card.optString("title")).setItems(actions.toArray(new String[0]),(dialog,choice)->{
             if(choice==0)editCard(b,c,card);
             else if(choice==1)moveCard(b,c,card);
@@ -376,6 +382,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             else if(choice==5)convertToTask(b,card);
             else if(choice==6)manageButtons(b.optString("id"),"item",card.optString("id"));
             else if(child&&choice==7)mutateBoard(b,draft->WorkItemRelations.transpose(draft,card.optString("id")));
+            else if(choice==actions.size()-3)chooseTags(b,c,card,ResourceTags.Scope.ITEM);
             else if(choice==actions.size()-2)mutateBoard(b,draft->WorkItemArchive.archive(draft,card.optString("id"),System.currentTimeMillis()));
             else new AlertDialog.Builder(this).setTitle("Delete work item?").setMessage("This permanently deletes the item and removes its children's parent links.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->mutateBoard(b, draft->{WorkItemRelations.Entry entry=WorkItemRelations.find(draft,card.optString("id"));if(entry==null)throw new JSONException("Work item not found.");if(WorkItemRelations.hasArchivedChild(draft,card.optString("id")))throw new JSONException("This item has archived children; deleting it is not supported yet.");for(WorkItemRelations.Entry item:WorkItemRelations.entries(draft))if(card.optString("id").equals(item.card.optString("parentId")))item.card.remove("parentId");WorkItemRelations.remove(entry.column,entry.card);})).show();
         }).show();
@@ -409,6 +416,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             }
             String comments = card.optString("commentsText");
             if (!comments.isEmpty()) editorNote(panel, "Comments", comments);
+            renderTagChips(panel,card);
             renderArchiveHistory(panel, card);
             AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(card.optString("title"))
                     .setView(scroll).setNegativeButton("Back", (d, w) -> showArchive(board));
@@ -735,7 +743,202 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             if(ghost!=null){root.getOverlay().remove(ghost);ghost=null;}held=false;
         }
     }
-    private void columnMenu(JSONObject b,JSONObject c){if(sharing!=null&&!sharing.writable(b.optString("id"))){error("Read-only board","You can view this board but cannot change its columns.");return;}new AlertDialog.Builder(this).setTitle(c.optString("name")).setItems(new String[]{"Rename","Change color","Manage buttons","User preference","Clear user preference","Delete column"},(d,w)->{if(w==0)input("Rename column","Name",c.optString("name"),s->{put(c,"name",s);save();show();});else if(w==1)new AlertDialog.Builder(this).setTitle("Column color").setItems(new String[]{"Indigo","Teal","Amber","Rose","Blue","Purple"},(x,n)->{put(c,"color",palette[n]);save();show();}).show();else if(w==2)manageButtons(b.optString("id"),"column",c.optString("id"));else if(w==3)preferenceRanking.start(b.optString("id"),c.optString("id"));else if(w==4)clearUserPreference(b.optString("id"),c.optString("id"));else if(array(b,"columns").length()==1)Toast.makeText(this,"Keep at least one column",Toast.LENGTH_SHORT).show();else new AlertDialog.Builder(this).setTitle("Delete column?").setMessage("Its work items will be deleted, and children in other columns will be detached.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(x,n)->mutateBoard(b,draft->{JSONObject removed=find(array(draft,"columns"),c.optString("id"));if(removed==null)throw new JSONException("Column not found.");Set<String> ids=new HashSet<>();JSONArray cards=array(removed,"cards");for(int i=0;i<cards.length();i++){String id=at(cards,i).optString("id");if(WorkItemRelations.hasArchivedChild(draft,id))throw new JSONException("A work item has archived children; deleting this column is not supported yet.");ids.add(id);}for(WorkItemRelations.Entry item:WorkItemRelations.entries(draft))if(ids.contains(item.card.optString("parentId")))item.card.remove("parentId");remove(array(draft,"columns"),c.optString("id"));})).show();}).show();}
+    private void columnMenu(JSONObject b,JSONObject c){if(sharing!=null&&!sharing.writable(b.optString("id"))){error("Read-only board","You can view this board but cannot change its columns.");return;}new AlertDialog.Builder(this).setTitle(c.optString("name")).setItems(new String[]{"Rename","Change color","Manage buttons","User preference","Clear user preference","Manage tags","Delete column"},(d,w)->{if(w==0)input("Rename column","Name",c.optString("name"),s->{put(c,"name",s);save();show();});else if(w==1)new AlertDialog.Builder(this).setTitle("Column color").setItems(new String[]{"Indigo","Teal","Amber","Rose","Blue","Purple"},(x,n)->{put(c,"color",palette[n]);save();show();}).show();else if(w==2)manageButtons(b.optString("id"),"column",c.optString("id"));else if(w==3)preferenceRanking.start(b.optString("id"),c.optString("id"));else if(w==4)clearUserPreference(b.optString("id"),c.optString("id"));else if(w==5)chooseTags(b,c,c,ResourceTags.Scope.COLUMN);else if(array(b,"columns").length()==1)Toast.makeText(this,"Keep at least one column",Toast.LENGTH_SHORT).show();else new AlertDialog.Builder(this).setTitle("Delete column?").setMessage("Its work items will be deleted, and children in other columns will be detached.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(x,n)->mutateBoard(b,draft->{JSONObject removed=find(array(draft,"columns"),c.optString("id"));if(removed==null)throw new JSONException("Column not found.");Set<String> ids=new HashSet<>();JSONArray cards=array(removed,"cards");for(int i=0;i<cards.length();i++){String id=at(cards,i).optString("id");if(WorkItemRelations.hasArchivedChild(draft,id))throw new JSONException("A work item has archived children; deleting this column is not supported yet.");ids.add(id);}for(WorkItemRelations.Entry item:WorkItemRelations.entries(draft))if(ids.contains(item.card.optString("parentId")))item.card.remove("parentId");remove(array(draft,"columns"),c.optString("id"));})).show();}).show();}
+    private boolean canTag(JSONObject board,ResourceTags.Scope scope){
+        return sharing==null||(scope==ResourceTags.Scope.BOARD?sharing.owner(board.optString("id")):sharing.writable(board.optString("id")));
+    }
+
+    private void renderTagChips(LinearLayout container,JSONObject resource){
+        ButtonFlowLayout chips=null;
+        for(String id:ResourceTags.ids(resource)){
+            ResourceTags.Tag tag=visibleTags.get(id);
+            if(tag==null)continue;
+            if(chips==null){chips=new ButtonFlowLayout(this);container.addView(chips,new LinearLayout.LayoutParams(-1,-2));}
+            TextView label=text(tag.name(),13,INK,true);
+            label.setBackground(shape(SURFACE,parseColor(tag.color())));
+            label.setPadding(dp(9),dp(4),dp(9),dp(4));
+            chips.addView(label);
+        }
+    }
+
+    private void tagsView(){
+        ResourceTags.Tag selected=visibleTags.get(selectedTag);
+        if(selected==null){
+            button("New tag",()->editTag(null));
+            if(visibleTags.isEmpty())empty("No tags yet.");
+            for(ResourceTags.Tag tag:visibleTags.values()){
+                LinearLayout row=tile();
+                row.setBackground(roundedAccentBackground(parseColor(tag.color()),false));
+                row.addView(text(tag.name(),17,INK,true));
+                if(!tag.description().isEmpty())row.addView(text(tag.description(),14,MUTED,false));
+                row.setOnClickListener(v->{selectedTag=tag.id();show();});
+            }
+            return;
+        }
+        content.addView(action("‹ All tags",()->{selectedTag="";show();}));
+        LinearLayout detail=tile();
+        detail.setBackground(roundedAccentBackground(parseColor(selected.color()),false));
+        detail.addView(text(selected.name(),18,INK,true));
+        if(!selected.description().isEmpty())detail.addView(text(selected.description(),14,MUTED,false));
+        detail.addView(action("Edit tag",()->editTag(selected)));
+        List<ResourceTags.Target> matches=new ArrayList<>();
+        for(ResourceTags.Target target:ResourceTags.targets(data)){
+            if(ResourceTags.has(target.resource(),selected.id()))matches.add(target);
+        }
+        if(matches.isEmpty())empty("This tag is not assigned to any resources.");
+        for(ResourceTags.Scope scope:new ResourceTags.Scope[]{ResourceTags.Scope.BOARD,ResourceTags.Scope.COLUMN,ResourceTags.Scope.ITEM}){
+            boolean heading=false;
+            for(ResourceTags.Target target:matches){
+                if(target.scope()!=scope)continue;
+                if(!heading){section(scope==ResourceTags.Scope.BOARD?"Boards":scope==ResourceTags.Scope.COLUMN?"Columns":"Work items");heading=true;}
+                LinearLayout row=tile();
+                row.addView(text(scope==ResourceTags.Scope.BOARD?path(target.board()):
+                        target.resource().optString(scope==ResourceTags.Scope.COLUMN?"name":"title"),16,INK,true));
+                if(scope!=ResourceTags.Scope.BOARD){
+                    String location=path(target.board());
+                    if(target.archived())location+=" · Archive";
+                    else if(scope==ResourceTags.Scope.ITEM)location+=" · "+target.column().optString("name");
+                    row.addView(text(location,13,MUTED,false));
+                }
+                row.setOnClickListener(v->openTaggedResource(target));
+            }
+        }
+    }
+
+    private void openTaggedResource(ResourceTags.Target target){
+        JSONObject board=target.board(), resource=target.resource();
+        if(target.scope()==ResourceTags.Scope.ITEM&&!target.archived()){
+            revealCard(board,resource.optString("id"));
+            return;
+        }
+        current=board.optString("id");
+        tab="boards";
+        if(target.scope()==ResourceTags.Scope.COLUMN){
+            boardQuery(board).clear();
+            boolean wasCollapsed=resource.optBoolean("collapsed");
+            if(wasCollapsed){put(resource,"collapsed",false);if(!save())put(resource,"collapsed",true);}
+        }
+        show();
+        if(target.archived()){showArchivedItem(board,resource);return;}
+        if(target.scope()==ResourceTags.Scope.COLUMN){
+            for(Map.Entry<View,ColumnDrop> entry:dropColumns.entrySet()){
+                if(entry.getValue().style()!=resource)continue;
+                View column=entry.getKey();
+                ScrollView scroll=boardScroll;
+                column.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){
+                    @Override public void onGlobalLayout(){
+                        column.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                        if(scroll!=boardScroll||!column.isAttachedToWindow())return;
+                        Rect bounds=new Rect();
+                        column.getDrawingRect(bounds);
+                        scroll.offsetDescendantRectToMyCoords(column,bounds);
+                        scroll.smoothScrollTo(0,Math.max(0,bounds.top-dp(12)));
+                    }
+                });
+                column.requestLayout();
+                break;
+            }
+        }
+    }
+
+    private void editTag(ResourceTags.Tag previous){
+        LinearLayout form=vertical();
+        pad(form,16);
+        ScrollView scroll=new ScrollView(this);
+        scroll.addView(form);
+        EditText name=field(form,"Name",previous==null?"":previous.name(),false);
+        EditText description=field(form,"Description",previous==null?"":previous.description(),true);
+        EditText color=field(form,"Color (hex)",previous==null?palette[0]:previous.color(),false);
+        ButtonFlowLayout colors=new ButtonFlowLayout(this);
+        for(String option:palette){
+            TextView swatch=action("●",()->color.setText(option));
+            swatch.setTextColor(parseColor(option));
+            swatch.setContentDescription("Select "+option);
+            colors.addView(swatch);
+        }
+        form.addView(colors,new LinearLayout.LayoutParams(-1,-2));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(previous==null?"New tag":"Edit tag")
+                .setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
+            String title=name.getText().toString().trim(), hex=color.getText().toString().trim();
+            if(title.isEmpty()||title.length()>80){name.setError("Enter a name up to 80 characters.");return;}
+            if(!hex.matches("#[0-9a-fA-F]{6}")){color.setError("Enter a color such as #6366F1.");return;}
+            String detail=description.getText().toString().trim();
+            if(detail.length()>500){description.setError("Use at most 500 characters.");return;}
+            String id=previous==null?id():previous.id();
+            for(ResourceTags.Tag tag:ResourceTags.catalog(data).values()){
+                if(!id.equals(tag.id())&&title.equalsIgnoreCase(tag.name())){name.setError("A tag already uses this name.");return;}
+            }
+            ResourceTags.Tag tag=new ResourceTags.Tag(id,title,detail,hex,Math.max(System.currentTimeMillis(),previous==null?0:previous.updatedAt()+1));
+            if(saveTagChanges(draft->{
+                ResourceTags.define(draft,tag);
+                for(ResourceTags.Target target:ResourceTags.targets(draft)){
+                    if(!target.archived()&&canTag(target.board(),target.scope()))ResourceTags.refreshDefinition(target.resource(),tag);
+                }
+            })){selectedTag=id;dialog.dismiss();show();}
+        }));
+        dialog.show();
+    }
+
+    private void chooseTags(JSONObject board,JSONObject column,JSONObject resource,ResourceTags.Scope scope){
+        if(!canTag(board,scope)){error("Cannot edit tags","You need permission to change this resource.");return;}
+        String boardId=board.optString("id"),columnId=column==null?"":column.optString("id"),resourceId=resource.optString("id");
+        List<ResourceTags.Tag> choices=new ArrayList<>(ResourceTags.catalog(data).values());
+        if(choices.isEmpty()){
+            new AlertDialog.Builder(this).setTitle("Manage tags").setMessage("Create a tag in the Tags tab first.")
+                    .setNegativeButton("Close",null).setPositiveButton("Open Tags",(d,w)->{tab="tags";selectedTag="";show();}).show();
+            return;
+        }
+        CharSequence[] titles=new CharSequence[choices.size()];
+        boolean[] before=new boolean[choices.size()];
+        for(int i=0;i<choices.size();i++){
+            ResourceTags.Tag tag=choices.get(i);
+            android.text.SpannableString title=new android.text.SpannableString(tag.name());
+            title.setSpan(new android.text.style.ForegroundColorSpan(parseColor(tag.color())),0,title.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            titles[i]=title;
+            before[i]=ResourceTags.has(resource,tag.id());
+        }
+        boolean[] selected=before.clone();
+        new AlertDialog.Builder(this).setTitle("Manage tags").setMultiChoiceItems(titles,selected,(d,i,on)->selected[i]=on)
+                .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
+                    if(Arrays.equals(before,selected))return;
+                    if(saveTagChanges(draft->{
+                        JSONObject liveBoard=find(array(draft,"boards"),boardId);
+                        if(liveBoard==null||!canTag(liveBoard,scope))throw new JSONException("This resource is no longer editable.");
+                        JSONObject target=liveBoard;
+                        if(scope!=ResourceTags.Scope.BOARD){
+                            JSONObject liveColumn=col(liveBoard,columnId);
+                            if(scope==ResourceTags.Scope.COLUMN)target=liveColumn;
+                            else{
+                                WorkItemRelations.Entry entry=WorkItemRelations.find(liveBoard,resourceId);
+                                target=entry==null?null:entry.card;
+                            }
+                        }
+                        if(target==null)throw new JSONException("This resource is no longer available.");
+                        Map<String,ResourceTags.Tag> catalog=ResourceTags.catalog(draft);
+                        for(int i=0;i<choices.size();i++){
+                            if(before[i]==selected[i])continue;
+                            ResourceTags.Tag tag=catalog.get(choices.get(i).id());
+                            if(tag==null)continue;
+                            ResourceTags.assign(target,tag,selected[i]);
+                            ResourceTags.define(draft,tag);
+                        }
+                    }))refreshKeepingScroll();
+                }).show();
+    }
+
+    private boolean saveTagChanges(BoardMutation change){
+        JSONObject previous=data;
+        try{
+            JSONObject draft=BoardTemplate.copy(data);
+            change.apply(draft);
+            data=draft;
+            if(save())return true;
+        }catch(JSONException e){error("Could not save tags",e.getMessage());}
+        data=previous;
+        return false;
+    }
+
     private void all(){
         String key = "all-work";
         WorkItemQuery query = boardQueries.computeIfAbsent(key, unused -> new WorkItemQuery());
@@ -1212,6 +1415,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         EditText title=field(form,"Title",card.optString("title"),false);
         EditText desc=field(form,"Description",card.optString("description"),true);
         EditText labels=field(form,"Labels (comma separated)",card.optString("labels"),false);
+        renderTagChips(form,card);
 
         LinearLayout time=editorSection(form,"Time",false);
         LinearLayout recurring = editorSection(time, "Recurring", false);
@@ -1339,5 +1543,5 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         return styled;
     }
     private void moveCard(JSONObject b,JSONObject from,JSONObject card){JSONArray cols=array(b,"columns");CharSequence[] names=new CharSequence[cols.length()];for(int i=0;i<names.length;i++){JSONObject column=at(cols,i);names[i]=columnChoiceLabel(column.optString("name"),column);}new AlertDialog.Builder(this).setTitle("Move to column").setItems(names,(d,n)->{JSONObject to=at(cols,n);if(to!=from)transferCard(from,to,card);show();}).setOnCancelListener(d->show()).show();}
-    @Override public void onBackPressed(){if(!tab.equals("boards")){tab="boards";show();}else if(board()!=null){String parent=board().optString("parent");if(parent.isEmpty()){current="";show();}else openBoard(parent);}else super.onBackPressed();}
+    @Override public void onBackPressed(){if(tab.equals("tags")&&!selectedTag.isEmpty()){selectedTag="";show();}else if(!tab.equals("boards")){tab="boards";show();}else if(board()!=null){String parent=board().optString("parent");if(parent.isEmpty()){current="";show();}else openBoard(parent);}else super.onBackPressed();}
 }

@@ -34,6 +34,7 @@ final class WorkItemArchive {
                 .put("id", id).put("listId", column)
                 .put("title", entry.card.optString("title"))
                 .put("parentId", entry.card.opt("parentId"))
+                .put(ResourceTags.TAGS, entry.card.opt(ResourceTags.TAGS))
                 .put("labels", new JSONArray()).put("checkboxes", new JSONArray())
                 .put("comments", new JSONArray());
         cards.put(projected);
@@ -52,6 +53,7 @@ final class WorkItemArchive {
         card.put("id", archived.getString("id")).put("title", archived.optString("title"))
                 .put("description", archived.optString("description"))
                 .put("parentId", archived.opt("parentId")).put("templateData", BoardTemplate.copy(archived));
+        if (archived.has(ResourceTags.TAGS)) card.put(ResourceTags.TAGS, archived.opt(ResourceTags.TAGS));
         String[][] fields = {{"storyPoints", "points"}, {"priority", "priority"},
                 {"difficultyEstimation", "difficulty"}, {"adoWorkItem", "ado"},
                 {"smItem", "sm"}, {"userPreference", "userPreference"}, {"columnHistory", "columnHistory"},
