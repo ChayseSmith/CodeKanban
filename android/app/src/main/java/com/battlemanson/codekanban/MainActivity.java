@@ -51,7 +51,12 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private JSONObject soundChoice;private TextView soundChoiceLabel;
     private static final ExecutorService BACKUPS=Executors.newSingleThreadExecutor();
     private static final java.util.concurrent.atomic.AtomicLong BACKUP_SEQUENCE=new java.util.concurrent.atomic.AtomicLong();
-    private final Map<View,JSONObject> dropColumns=new LinkedHashMap<>();
+    private record ColumnDrop(View surface, JSONObject style, java.util.function.Function<JSONObject, JSONObject> destination) {}
+    private record AllWorkGroup(String column, String board) {}
+    private final Map<View,ColumnDrop> dropColumns=new LinkedHashMap<>();
+    private final Set<String> collapsedAllWorkColumns = new HashSet<>();
+    private final Set<AllWorkGroup> collapsedAllWorkGroups = new HashSet<>();
+    private boolean allWorkGroupByBoard = true;
     private final Map<String,View> cardViews=new HashMap<>();
     private final Set<String> expandedChildren=new HashSet<>(), expandedTasks=new HashSet<>();
     private final Map<View,JSONObject> dropBoards=new LinkedHashMap<>(); private LinearLayout dragBoardTargets;
@@ -189,7 +194,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private void pad(View v,int n){v.setPadding(dp(n),dp(n),dp(n),dp(n));}
     private TextView action(String title,Runnable r){TextView t=text(title,15,ACCENT,true);pad(t,12);t.setGravity(Gravity.CENTER);t.setOnClickListener(v->r.run());return t;}
-    private void show(){betaBuildRow=null;if(data==null){betaBuildStatus.bind(null);return;}root=vertical();root.setBackgroundColor(BG);
+    private void show(){dropColumns.clear();dropBoards.clear();cardViews.clear();dragBoardTargets=null;betaBuildRow=null;if(data==null){betaBuildStatus.bind(null);return;}root=vertical();root.setBackgroundColor(BG);
         root.setOnApplyWindowInsetsListener((view,insets)->{
             int left,top,right,bottom;
             if(android.os.Build.VERSION.SDK_INT>=30){
@@ -280,7 +285,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private WorkItemQuery boardQuery(JSONObject board){return boardQueries.computeIfAbsent("board:"+board.optString("id"),id->new WorkItemQuery());}
     private void renderBoardColumns(JSONObject board,LinearLayout results,WorkItemQuery query){results.removeAllViews();dropColumns.clear();cardViews.clear();JSONArray columns=array(board,"columns");int count=0;long now=System.currentTimeMillis();for(int i=0;i<columns.length();i++){JSONObject column=at(columns,i);List<WorkItemQuery.Row> matches=query.apply(WorkItemQuery.rows(board,column),now);if(!query.showColumn(matches))continue;count++;columnView(board,column,matches,results);}if(count==0&&query.filtering())empty(results,"No matching work items. Clear search or filters to show all columns.");}
     private void columnView(JSONObject b,JSONObject c,List<WorkItemQuery.Row> matches,LinearLayout results){
-        LinearLayout box=tile(results);box.setBackground(columnBackground(c,false));dropColumns.put(box,c);LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);box.addView(head);
+        LinearLayout box=tile(results);box.setBackground(columnBackground(c,false));dropColumns.put(box,new ColumnDrop(box,c,sourceBoard->sourceBoard==b?c:null));LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);box.addView(head);
         TextView toggle=text(c.optBoolean("collapsed")?"▸  ":"▾  ",20,INK,true);head.addView(toggle);
         TextView dot=text("●  ",20,parseColor(c.optString("color")),true);head.addView(dot);
         TextView title=text(c.optString("name")+"  "+matches.size(),17,INK,true);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));if (sharing == null || sharing.writable(b.optString("id"))) {
@@ -487,14 +492,14 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         private final Runnable pickup=this::pickUpCard;
         private void pickUpCard(){
             if(cancelled||source==null||!source.isAttachedToWindow())return;
-            if(!allowDrag){cancelled=source.performLongClick();return;}
+            if(!allowDrag||!preferenceWritable(board.optString("id"))){cancelled=source.performLongClick();return;}
             held=true;pickedUpAt=android.os.SystemClock.uptimeMillis();source.getParent().requestDisallowInterceptTouchEvent(true);
             source.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             source.setAlpha(.45f);
         }
         private final Runnable scrollTick=new Runnable(){@Override public void run(){
             scrollScheduled=false;if(!held||!moved||boardScroll==null)return;
-            Rect visible=new Rect();if(!boardScroll.getGlobalVisibleRect(visible))return;
+            Rect visible=new Rect();if(!screenBounds(boardScroll,visible))return;
             int edge=dp(56), speed=dp(12), delta=y<visible.top+edge?-speed:y>visible.bottom-edge?speed:0;
             if(delta==0)return;int before=boardScroll.getScrollY();boardScroll.scrollBy(0,delta);updateTarget();
             if(boardScroll.getScrollY()!=before){scrollScheduled=true;boardScroll.postOnAnimation(this);}
@@ -537,7 +542,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                         if(committed)runSwipe(board,card,distance<0?AutomationEngine.SWIPE_LEFT:AutomationEngine.SWIPE_RIGHT);
                         return true;
                     }
-                    if(held&&moved){updateTarget();JSONObject destination=highlight==null?null:dropColumns.get(highlight),otherBoard=highlight==null?null:dropBoards.get(highlight);int scrollY=boardScroll.getScrollY();cleanup();if(otherBoard!=null){view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);moveAcrossBoards(board,otherBoard,card);}else if(destination!=null&&destination!=from){if(transferCard(from,destination,card)){view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);show();boardScroll.post(()->boardScroll.scrollTo(0,scrollY));}}else if(destination==null)Toast.makeText(MainActivity.this,"Drop on a column or board to move",Toast.LENGTH_SHORT).show();}
+                    if(held&&moved)finishDrag(view);
                     else if(held){boolean quickRelease=event.getEventTime()-pickedUpAt>=0 && event.getEventTime()-pickedUpAt<=MENU_RELEASE_WINDOW_MS;cleanup();if(quickRelease)cardMenu(board,from,card);}
                     else {cleanup();if(!moved)view.performClick();}
                     return true;
@@ -586,24 +591,172 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             ghost.layout(0,0,ghost.getMeasuredWidth(),ghost.getMeasuredHeight());root.getOverlay().add(ghost);positionGhost();
         }
         private void positionGhost(){if(ghost==null)return;int[] loc=new int[2];root.getLocationOnScreen(loc);ghost.setTranslationX(x-loc[0]-ghost.getWidth()/2f);ghost.setTranslationY(y-loc[1]-ghost.getHeight()/2f);}
+        private boolean screenBounds(View view, Rect bounds) {
+            if (!view.isShown() || !view.getLocalVisibleRect(bounds)) return false;
+            int[] location = new int[2];
+            view.getLocationOnScreen(location);
+            bounds.offset(location[0], location[1]);
+            return true;
+        }
+        private void finishDrag(View view) {
+            updateTarget();
+            ColumnDrop column = dropColumns.get(highlight);
+            JSONObject destination = column == null ? null : column.destination().apply(board);
+            JSONObject otherBoard = dropBoards.get(highlight);
+            cleanup();
+            if (!preferenceWritable(board.optString("id")) || preferenceBoard(board.optString("id")) != board) return;
+            if (otherBoard != null) {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                moveAcrossBoards(board, otherBoard, card);
+            } else if (destination == null) {
+                String hint = "all".equals(tab) ? "Drop on a column on this work item's board" : "Drop on a column or board to move";
+                Toast.makeText(MainActivity.this,hint,Toast.LENGTH_SHORT).show();
+            } else if (destination != from && transferCard(from,destination,card)) {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                refreshKeepingScroll();
+            }
+        }
+        private void highlightTarget(View target, boolean active) {
+            if (target == null) return;
+            ColumnDrop column = dropColumns.get(target);
+            if (column != null) column.surface().setBackground(columnBackground(column.style(),active));
+            else if (dropBoards.containsKey(target)) target.setBackground(shape(SURFACE,active?ACCENT:BORDER));
+        }
         private void updateTarget(){
-            View target=null;Rect r=new Rect();for(View column:dropColumns.keySet())if(column.getGlobalVisibleRect(r)&&r.contains((int)x,(int)y)){target=column;break;}
-            if(target==null)for(View board:dropBoards.keySet())if(board.getGlobalVisibleRect(r)&&r.contains((int)x,(int)y)){target=board;break;}
-            if(target==highlight)return;if(highlight!=null)highlight.setBackground(dropColumns.containsKey(highlight)?columnBackground(dropColumns.get(highlight),false):shape(SURFACE,BORDER));highlight=target;
-            if(highlight!=null){highlight.setBackground(dropColumns.containsKey(highlight)?columnBackground(dropColumns.get(highlight),true):shape(SURFACE,ACCENT));source.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);}
+            View target = null;
+            Rect bounds = new Rect();
+            for (Map.Entry<View,ColumnDrop> candidate : dropColumns.entrySet()) {
+                if (candidate.getValue().destination().apply(board) != null && screenBounds(candidate.getKey(), bounds)
+                        && bounds.contains((int)x,(int)y)) {
+                    target = candidate.getKey();
+                    break;
+                }
+            }
+            if (target == null) for (View boardTarget : dropBoards.keySet()) {
+                if (screenBounds(boardTarget,bounds) && bounds.contains((int)x,(int)y)) {
+                    target = boardTarget;
+                    break;
+                }
+            }
+            if (target == highlight) return;
+            highlightTarget(highlight,false);
+            highlight = target;
+            highlightTarget(highlight,true);
+            if (highlight != null) source.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         }
         private void cleanup(){
             if(source!=null){source.removeCallbacks(pickup);source.setAlpha(1f);source.setTranslationX(0f);if(source.getParent()!=null)source.getParent().requestDisallowInterceptTouchEvent(false);}
             swipeIndicator.setVisibility(View.INVISIBLE);
             if(boardScroll!=null)boardScroll.removeCallbacks(scrollTick);scrollScheduled=false;
-            if(highlight!=null)highlight.setBackground(dropColumns.containsKey(highlight)?columnBackground(dropColumns.get(highlight),false):shape(SURFACE,BORDER));highlight=null;
+            highlightTarget(highlight,false);highlight=null;
             if(dragBoardTargets!=null)dragBoardTargets.setVisibility(View.GONE);
             if(ghost!=null){root.getOverlay().remove(ghost);ghost=null;}held=false;
         }
     }
-    private String summary(JSONObject c){JSONArray tasks=array(c,"tasks");int done=0;for(int i=0;i<tasks.length();i++)if(at(tasks,i).optBoolean("done"))done++;String due=c.optString("due");return (tasks.length()>0?"\n✓ "+done+"/"+tasks.length():"")+(due.isEmpty()?"":"   ◷ "+due);}
     private void columnMenu(JSONObject b,JSONObject c){if(sharing!=null&&!sharing.writable(b.optString("id"))){error("Read-only board","You can view this board but cannot change its columns.");return;}new AlertDialog.Builder(this).setTitle(c.optString("name")).setItems(new String[]{"Rename","Change color","Manage buttons","User preference","Clear user preference","Delete column"},(d,w)->{if(w==0)input("Rename column","Name",c.optString("name"),s->{put(c,"name",s);save();show();});else if(w==1)new AlertDialog.Builder(this).setTitle("Column color").setItems(new String[]{"Indigo","Teal","Amber","Rose","Blue","Purple"},(x,n)->{put(c,"color",palette[n]);save();show();}).show();else if(w==2)manageButtons(b.optString("id"),"column",c.optString("id"));else if(w==3)preferenceRanking.start(b.optString("id"),c.optString("id"));else if(w==4)clearUserPreference(b.optString("id"),c.optString("id"));else if(array(b,"columns").length()==1)Toast.makeText(this,"Keep at least one column",Toast.LENGTH_SHORT).show();else new AlertDialog.Builder(this).setTitle("Delete column?").setMessage("Its work items will be deleted, and children in other columns will be detached.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(x,n)->mutateBoard(b,draft->{JSONObject removed=find(array(draft,"columns"),c.optString("id"));if(removed==null)throw new JSONException("Column not found.");Set<String> ids=new HashSet<>();JSONArray cards=array(removed,"cards");for(int i=0;i<cards.length();i++){String id=at(cards,i).optString("id");if(WorkItemRelations.hasArchivedChild(draft,id))throw new JSONException("A work item has archived children; deleting this column is not supported yet.");ids.add(id);}for(WorkItemRelations.Entry item:WorkItemRelations.entries(draft))if(ids.contains(item.card.optString("parentId")))item.card.remove("parentId");remove(array(draft,"columns"),c.optString("id"));})).show();}).show();}
-    private void all(){WorkItemQuery query=boardQueries.computeIfAbsent("all-work",key->new WorkItemQuery());LinearLayout controls=vertical(),results=vertical();content.addView(controls);content.addView(results);Runnable render=()->{results.removeAllViews();List<WorkItemQuery.Row> rows=new ArrayList<>();JSONArray boards=array(data,"boards");for(int i=0;i<boards.length();i++){JSONObject board=at(boards,i);JSONArray columns=array(board,"columns");for(int j=0;j<columns.length();j++)rows.addAll(WorkItemQuery.rows(board,at(columns,j)));}List<WorkItemQuery.Row> matches=query.apply(rows,System.currentTimeMillis());for(WorkItemQuery.Row row:matches){TextView link=text(row.card.optString("title")+"\n"+path(row.board)+"  ·  "+row.column.optString("name")+summary(row.card),16,INK,false);pad(link,16);link.setBackground(shape(SURFACE,BORDER));LinearLayout.LayoutParams margin=new LinearLayout.LayoutParams(-1,-2);margin.bottomMargin=dp(8);link.setOnClickListener(v->editCard(row.board,row.column,row.card));results.addView(swipeableCard(link,row.board,row.column,row.card,false),margin);}if(matches.isEmpty())empty(results,"No matching work items");};new WorkItemQueryControls(this,controls,query,expandedQueries.contains("all-work"),render,open->{if(open)expandedQueries.add("all-work");else expandedQueries.remove("all-work");},INK,MUTED);render.run();}
+    private void all(){
+        String key = "all-work";
+        WorkItemQuery query = boardQueries.computeIfAbsent(key, unused -> new WorkItemQuery());
+        LinearLayout controls = vertical(), results = vertical();
+        content.addView(controls);
+        Runnable render = () -> renderAllWork(results, query);
+        new WorkItemQueryControls(this, controls, query, expandedQueries.contains(key), render,
+                open -> { if (open) expandedQueries.add(key); else expandedQueries.remove(key); }, INK, MUTED);
+        LinearLayout options = new LinearLayout(this);
+        options.setGravity(Gravity.CENTER_VERTICAL);
+        CheckBox group = new CheckBox(this);
+        group.setText("Group by board");
+        group.setTextColor(INK);
+        group.setChecked(allWorkGroupByBoard);
+        group.setOnCheckedChangeListener((button, checked) -> { allWorkGroupByBoard = checked; render.run(); });
+        options.addView(group, new LinearLayout.LayoutParams(0, -2, 1));
+        options.addView(action("Collapse all", () -> {
+            for (CrossBoardColumns.Column column : CrossBoardColumns.joined(array(data,"boards"))) {
+                collapsedAllWorkColumns.add(column.key);
+                for (String boardId : column.destinations.keySet()) {
+                    collapsedAllWorkGroups.add(new AllWorkGroup(column.key, boardId));
+                }
+            }
+            render.run();
+        }));
+        content.addView(options);
+        content.addView(results);
+        render.run();
+    }
+
+    private void renderAllWork(LinearLayout results, WorkItemQuery query) {
+        results.removeAllViews();
+        dropColumns.clear();
+        List<CrossBoardColumns.Column> columns = CrossBoardColumns.joined(array(data,"boards"));
+        if (columns.isEmpty()) {
+            empty(results,"No boards with columns available.");
+            return;
+        }
+        long now = System.currentTimeMillis();
+        int total = 0;
+        for (CrossBoardColumns.Column column : columns) {
+            List<WorkItemQuery.Row> matches = query.apply(column.rows, now);
+            total += matches.size();
+            LinearLayout box = tile(results), body = vertical();
+            box.setBackground(columnBackground(column.firstColumn,false));
+            View heading = allWorkHeader(box, body, column.firstColumn.optString("name"), matches.size(),
+                    column.key, collapsedAllWorkColumns);
+            ColumnDrop drop = new ColumnDrop(box,column.firstColumn,column::destination);
+            dropColumns.put(heading,drop);
+            if (!allWorkGroupByBoard) {
+                dropColumns.put(body,drop);
+                for (WorkItemQuery.Row row : matches) addAllWorkCard(body,row,true);
+                continue;
+            }
+            Map<String,List<WorkItemQuery.Row>> byBoard = new HashMap<>();
+            for (WorkItemQuery.Row row : matches) {
+                byBoard.computeIfAbsent(row.board.optString("id"), id -> new ArrayList<>()).add(row);
+            }
+            for (String boardId : column.destinations.keySet()) {
+                List<WorkItemQuery.Row> rows = byBoard.get(boardId);
+                if (rows == null) continue;
+                LinearLayout group = tile(body), cards = vertical();
+                JSONObject board = rows.get(0).board, boardColumn = column.destination(board);
+                group.setBackground(columnBackground(boardColumn,false));
+                allWorkHeader(group,cards,path(board),rows.size(),new AllWorkGroup(column.key,boardId),collapsedAllWorkGroups);
+                dropColumns.put(group,new ColumnDrop(group,boardColumn,source -> source == board ? boardColumn : null));
+                for (WorkItemQuery.Row row : rows) addAllWorkCard(cards,row,false);
+            }
+        }
+        if (query.filtering() && total == 0) empty(results,"No matching work items.");
+    }
+
+    private <K> View allWorkHeader(LinearLayout section, LinearLayout body, String title, int count,
+                                   K key, Set<K> collapsed) {
+        TextView heading = action("", () -> {
+            if (!collapsed.remove(key)) collapsed.add(key);
+            updateAllWorkHeading((TextView)section.getChildAt(0),body,title,count,collapsed.contains(key));
+        });
+        heading.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        heading.setTextColor(INK);
+        section.addView(heading);
+        section.addView(body);
+        updateAllWorkHeading(heading,body,title,count,collapsed.contains(key));
+        return heading;
+    }
+
+    private void updateAllWorkHeading(TextView heading, LinearLayout body, String title, int count, boolean closed) {
+        heading.setText((closed?"▸  ":"▾  ")+title+"  ("+count+")");
+        heading.setContentDescription((closed?"Expand ":"Collapse ")+title+", "+count+" work items");
+        body.setVisibility(closed?View.GONE:View.VISIBLE);
+    }
+
+    private void addAllWorkCard(LinearLayout parent, WorkItemQuery.Row row, boolean showBoard) {
+        if (showBoard) {
+            TextView label = text(path(row.board),13,MUTED,true);
+            label.setPadding(dp(12),dp(3),0,dp(3));
+            parent.addView(label);
+        }
+        LinearLayout card = boardCard(row.board,row.column,row.card);
+        LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-1,-2);
+        margin.bottomMargin = dp(7);
+        parent.addView(swipeableCard(card,row.board,row.column,row.card,true),margin);
+    }
     private void backupView(){if(ViewAs.active()){empty("Backup folders are specific to each phone and cannot be viewed or configured remotely. Return to your own account to manage this phone’s backups.");return;}
         String tree=getPreferences(MODE_PRIVATE).getString("backupTree","");
         String last=getPreferences(MODE_PRIVATE).getString("backupStatus","");

@@ -5,7 +5,8 @@
     <!-- Use the date of the source changes. Include the build number once a build has been published. -->
     <string name="changelog_entries">
         <annotation changelog="date"><b>December 17, 2026</b></annotation>\n\n
-        <b>Latest change</b> · Changelog dates use the theme accent color so date groups are easier to scan.\n\n
+        <b>Latest change</b> · All Work now groups matching columns across boards, with collapsible columns and board groups. Long-press and drag a card to another column on its own board.\n\n
+        <b>Build 1000058</b> · Changelog dates use the theme accent color so date groups are easier to scan.\n\n
         <b>Build 1000057</b> · Rebuilt the in-app changelog from the complete published Android build history.\n\n
         <b>Build 1000056</b> · Added a Beta build indicator in Updates. It shows queued, running, successful, failed, or canceled runs, remembers the last result offline, and polls only while an active run is visible.\n\n
         <b>Build 1000055</b> · Added recurring schedules in minutes, hours, days, weeks, months, or years, with weekday and month-date selection. Completed recurring items and active descendants return to the first column with checklists reopened. The recurring item counts its resets, and automation rules can check whether a schedule is configured. Scheduled Android items also sync to VS Code without triggering legacy successor creation.\n\n
