@@ -115,7 +115,12 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                 Toast.makeText(this, R.string.board_widget_item_missing, Toast.LENGTH_SHORT).show();
                 return;
             }
-            editCard(board, entry.column, entry.card);
+            Runnable reveal = () -> {
+                JSONObject liveBoard = find(array(data, "boards"), boardId);
+                if (liveBoard != null) revealCard(liveBoard, cardId);
+            };
+            reveal.run();
+            editCard(board, entry.column, entry.card, reveal);
         } catch (JSONException error) {
             error("Could not open work item", error.getMessage());
         }
@@ -925,6 +930,9 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         for(String key:keys)target.remove(key);Iterator<String> saved=snapshot.keys();while(saved.hasNext()){String key=saved.next();put(target,key,snapshot.opt(key));}
     }
     private void editCard(JSONObject b,JSONObject c,JSONObject card){
+        editCard(b,c,card,this::show);
+    }
+    private void editCard(JSONObject b,JSONObject c,JSONObject card,Runnable refreshBoard){
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);LinearLayout form=vertical();form.setPadding(dp(16),dp(8),dp(16),dp(20));form.setBackgroundColor(BG);sc.addView(form);
         TextView location=text(b.optString("name")+"  ·  "+c.optString("name"),13,MUTED,false);location.setPadding(0,0,0,dp(6));form.addView(location);
         EditText title=field(form,"Title",card.optString("title"),false);
@@ -978,7 +986,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         LinearLayout commentSection=editorSection(form,"Comments",true);
         EditText comments=field(commentSection,"Comments (one per line)",card.optString("commentsText"),true);
 
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Work item").setView(sc).setNegativeButton("Cancel",(d,w)->show()).setNeutralButton("More",null).setPositiveButton("Save",null).create();sc.setTag(dialog);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Work item").setView(sc).setNegativeButton("Cancel",(d,w)->refreshBoard.run()).setNeutralButton("More",null).setPositiveButton("Save",null).create();sc.setTag(dialog);
         currentCardEditor = dialog;
         dialog.setOnDismissListener(d -> {
             if (currentCardEditor == dialog) currentCardEditor = null;
@@ -1001,7 +1009,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         };
         convertTask.set(taskId->{if(saveDraft.getAsBoolean()){dialog.dismiss();mutateBoard(b,draft->WorkItemRelations.taskToCard(draft,card.optString("id"),taskId));}});
         dialog.setOnShowListener(x->{
-            dialog.getButton(-1).setOnClickListener(v->{if(saveDraft.getAsBoolean()){dialog.dismiss();show();}});
+            dialog.getButton(-1).setOnClickListener(v->{if(saveDraft.getAsBoolean()){dialog.dismiss();refreshBoard.run();}});
             dialog.getButton(-3).setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Discard unsaved edits?").setMessage("Save your changes before using work item actions, or discard them to continue.").setNegativeButton("Keep editing",null).setPositiveButton("Discard and continue",(d,w)->{dialog.dismiss();cardMenu(b,c,card);}).show());
             if(sharing!=null&&!sharing.writable(b.optString("id"))){disableEditor(sc);dialog.getButton(-1).setEnabled(false);dialog.getButton(-3).setEnabled(false);}
             dialog.getWindow().setLayout(getResources().getDisplayMetrics().widthPixels-dp(24),WindowManager.LayoutParams.WRAP_CONTENT);
