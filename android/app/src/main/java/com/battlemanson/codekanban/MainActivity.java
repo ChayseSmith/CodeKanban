@@ -414,7 +414,9 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private void applyBoardMove(JSONObject source,JSONObject destination,JSONObject card,boolean root){JSONObject previous=data;try{JSONObject draft=new JSONObject(data.toString());JSONObject from=find(array(draft,"boards"),source.optString("id")),to=find(array(draft,"boards"),destination.optString("id"));if(from==null||to==null)throw new JSONException("Board no longer exists.");WorkItemRelations.moveFamily(from,to,card.optString("id"),root);data=draft;if(!save()){data=previous;return;}show();Toast.makeText(this,"Moved to "+path(find(array(data,"boards"),destination.optString("id"))),Toast.LENGTH_SHORT).show();}catch(JSONException e){data=previous;error("Could not move work item",e.getMessage());}}
     private View swipeableCard(View cardView,JSONObject board,JSONObject column,JSONObject card,boolean allowDrag){
         FrameLayout wrapper=new FrameLayout(this);
-        TextView indicator=text("Automation",14,ACCENT,true);
+        TextView indicator=text("",14,ACCENT,true);
+        indicator.setMaxLines(3);
+        indicator.setEllipsize(android.text.TextUtils.TruncateAt.END);
         indicator.setPadding(dp(8),0,dp(8),0);
         indicator.setVisibility(View.INVISIBLE);
         indicator.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -430,6 +432,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         private final JSONObject board,from,card;
         private final int slop=ViewConfiguration.get(MainActivity.this).getScaledTouchSlop();
         private final TextView swipeIndicator;
+        private String previewTrigger;
         private final boolean allowDrag;
         private View source,highlight; private TextView ghost;
         private boolean held,moved,cancelled,scrollScheduled,swiping,swipeReady; private float downX,downY,x,y; private long pickedUpAt;
@@ -455,7 +458,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         @Override public boolean onTouch(View view,android.view.MotionEvent event){
             switch(event.getActionMasked()){
                 case android.view.MotionEvent.ACTION_DOWN:
-                    source=view;held=false;moved=false;cancelled=false;swiping=false;swipeReady=false;downX=x=event.getRawX();downY=y=event.getRawY();
+                    source=view;held=false;moved=false;cancelled=false;swiping=false;swipeReady=false;previewTrigger=null;downX=x=event.getRawX();downY=y=event.getRawY();
                     view.postDelayed(pickup,ViewConfiguration.getLongPressTimeout());return true;
                 case android.view.MotionEvent.ACTION_MOVE:
                     if(cancelled)return true;
@@ -502,8 +505,26 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         private void updateSwipe(View view,float distance){
             float limit=Math.min(dp(116),view.getWidth()*.45f);
             view.setTranslationX(Math.max(-limit,Math.min(limit,distance)));
-            swipeIndicator.setGravity(Gravity.CENTER_VERTICAL|(distance<0?Gravity.RIGHT:Gravity.LEFT));
-            swipeIndicator.setVisibility(View.VISIBLE);
+            boolean left=distance<0;
+            String trigger=left?AutomationEngine.SWIPE_LEFT:AutomationEngine.SWIPE_RIGHT;
+            if(!trigger.equals(previewTrigger)){
+                previewTrigger=trigger;
+                FrameLayout.LayoutParams preview=new FrameLayout.LayoutParams(Math.round(limit),-2,
+                        Gravity.CENTER_VERTICAL|(left?Gravity.RIGHT:Gravity.LEFT));
+                swipeIndicator.setLayoutParams(preview);
+                swipeIndicator.setGravity(left?Gravity.RIGHT:Gravity.LEFT);
+                String label="";
+                try{
+                    List<String> names=AutomationEngine.swipeNames(data,
+                            automationBaseline==null?data:automationBaseline,
+                            new AutomationEngine.Item(board,from,card),trigger,System.currentTimeMillis());
+                    label=android.text.TextUtils.join(", ",names);
+                }catch(JSONException error){
+                    android.util.Log.w("CodeKanbanAutomation","Could not preview swipe automations",error);
+                }
+                swipeIndicator.setText(label);
+                swipeIndicator.setVisibility(label.isEmpty()?View.INVISIBLE:View.VISIBLE);
+            }
             boolean ready=Math.abs(distance)>=swipeThreshold(view);
             swipeIndicator.setAlpha(ready?1f:.55f);
             if(ready&&!swipeReady)view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);

@@ -66,6 +66,31 @@ final class AutomationEngine {
             if(!i.card.has("columnEnteredAt")){i.card.put("columnEnteredAt",now);changed=true;}
         }return changed;
     }
+    static List<String> swipeNames(JSONObject data, JSONObject baseline, Item item, String trigger, long now)
+            throws JSONException {
+        List<String> names = new ArrayList<>();
+        JSONArray rules = data.optJSONArray("automations");
+        if (rules == null) return names;
+        Item before = previous(item, items(baseline), items(data));
+        for (int i = 0; i < rules.length(); i++) {
+            JSONObject rule = rules.optJSONObject(i);
+            if (rule == null || !rule.optBoolean("enabled", true) || !trigger.equals(rule.optString("trigger"))
+                    || !inScope(rule, item)) continue;
+            try {
+                validate(rule);
+                if (matches(rule, item, before, now)) names.add(rule.getString("name"));
+            } catch (JSONException invalid) {
+                // Invalid rules are skipped during execution too.
+            }
+        }
+        return names;
+    }
+
+    private static boolean inScope(JSONObject rule, Item item) {
+        String scope = rule.optString("boardId");
+        return scope.isEmpty() || scope.equals(item.board.optString("id"));
+    }
+
     /** Event rules use only user changes, not actions produced by earlier rules. */
     static boolean run(JSONObject draft,JSONObject baseline,long now,String device)throws JSONException{
         return run(draft,baseline,now,device,null);
@@ -97,7 +122,7 @@ final class AutomationEngine {
             rule.remove("error");JSONObject matches=state.optJSONObject(rid);if(matches==null){matches=new JSONObject();state.put(rid,matches);}
             Set<String> live=new HashSet<>();
             for(int i=0;i<events.size();i++){Item event=events.get(i),target=current.get(i),before=previous(event,old,events);String key=event.key();live.add(key);if(!canWrite.test(event.board.optString("id")))continue;
-                String scope=rule.optString("boardId");if(!scope.isEmpty()&&!scope.equals(event.board.optString("id"))){matches.remove(key);continue;}
+                if(!inScope(rule,event)){matches.remove(key);continue;}
                 if((buttonRule&&!button.includes(event))||(swipeRule&&!swipe.includes(event)))continue;
                 boolean match=matches(rule,event,before,now),was=matches.optBoolean(key);if(match)matches.put(key,true);else matches.remove(key);
                 boolean moved=before!=null&&(!before.column.optString("id").equals(event.column.optString("id"))||!before.board.optString("id").equals(event.board.optString("id")));
