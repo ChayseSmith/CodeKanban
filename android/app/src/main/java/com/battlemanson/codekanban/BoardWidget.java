@@ -25,6 +25,7 @@ import java.util.Set;
 
 public final class BoardWidget extends AppWidgetProvider {
     static final String COLLAPSE_ALL = "com.battlemanson.codekanban.WIDGET_COLLAPSE_ALL";
+    static final String NEW_ITEM = "com.battlemanson.codekanban.NEW_WIDGET_ITEM";
     static final String OPEN_ITEM = "com.battlemanson.codekanban.OPEN_WIDGET_ITEM";
     static final String BOARD = "boardId";
     static final String COLUMN = "columnId";

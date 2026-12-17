@@ -34,7 +34,8 @@ public final class BoardWidgetActionActivity extends Activity {
         if (column == null) return;
 
         String cardId = click.getStringExtra(BoardWidget.ITEM);
-        if (cardId == null) {
+        boolean creating = BoardWidget.NEW_ITEM.equals(click.getAction());
+        if (!creating && cardId == null) {
             Set<String> collapsed = BoardWidget.collapsed(this, id);
             if (!collapsed.remove(columnId)) collapsed.add(columnId);
             BoardWidget.setCollapsed(this, id, collapsed);
@@ -44,12 +45,12 @@ public final class BoardWidgetActionActivity extends Activity {
             Toast.makeText(this, R.string.board_widget_view_as, Toast.LENGTH_LONG).show();
             return;
         }
-        if (BoardWidget.find(BoardWidget.array(column, "cards"), cardId) == null) {
+        if (!creating && BoardWidget.find(BoardWidget.array(column, "cards"), cardId) == null) {
             Toast.makeText(this, R.string.board_widget_item_missing, Toast.LENGTH_SHORT).show();
             return;
         }
-        startActivity(new Intent(this, MainActivity.class).setAction(BoardWidget.OPEN_ITEM)
-                .putExtra(BoardWidget.BOARD, boardId).putExtra(BoardWidget.ITEM, cardId)
+        startActivity(new Intent(this, MainActivity.class).setAction(creating ? BoardWidget.NEW_ITEM : BoardWidget.OPEN_ITEM)
+                .putExtra(BoardWidget.BOARD, boardId).putExtra(BoardWidget.COLUMN, columnId).putExtra(BoardWidget.ITEM, cardId)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
     }
 }

@@ -89,22 +89,30 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent!=null&&"com.battlemanson.codekanban.OPEN_REMINDER".equals(intent.getAction()))skipNextUpdateCheck=true;openReminder(intent);}
     private void openReminder(Intent intent){if(intent!=null&&ReminderSubscriptions.OPEN.equals(intent.getAction())){tab="reminders";show();intent.setAction(null);return;}if(intent==null||!"com.battlemanson.codekanban.OPEN_REMINDER".equals(intent.getAction())||data==null)return;String boardId=intent.getStringExtra("boardId"),id=intent.getStringExtra("cardId");if(boardId!=null&&id!=null){JSONObject b=find(array(data,"boards"),boardId);if(b!=null)revealCard(b,id);}intent.setAction(null);}
     private void openWidgetItem(Intent intent) {
-        if (intent == null || !BoardWidget.OPEN_ITEM.equals(intent.getAction())) return;
+        if (intent == null) return;
+        boolean creating = BoardWidget.NEW_ITEM.equals(intent.getAction());
+        if (!creating && !BoardWidget.OPEN_ITEM.equals(intent.getAction())) return;
         intent.setAction(null);
         skipNextUpdateCheck = true;
         if (ViewAs.active() || data == null) return;
         String boardId = intent.getStringExtra(BoardWidget.BOARD);
         String cardId = intent.getStringExtra(BoardWidget.ITEM);
-        if (boardId == null || cardId == null) return;
+        if (boardId == null) return;
+        if (currentCardEditor != null && currentCardEditor.isShowing()) {
+            Toast.makeText(this, R.string.board_widget_editor_open, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (creating) {
+            String columnId = intent.getStringExtra(BoardWidget.COLUMN);
+            if (columnId != null) newWorkItem(boardId, columnId);
+            return;
+        }
+        if (cardId == null) return;
         JSONObject board = find(array(data, "boards"), boardId);
         try {
             WorkItemRelations.Entry entry = board == null ? null : WorkItemRelations.find(board, cardId);
             if (entry == null) {
                 Toast.makeText(this, R.string.board_widget_item_missing, Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (currentCardEditor != null && currentCardEditor.isShowing()) {
-                Toast.makeText(this, R.string.board_widget_editor_open, Toast.LENGTH_SHORT).show();
                 return;
             }
             editCard(board, entry.column, entry.card);
@@ -259,12 +267,36 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         LinearLayout box=tile(results);box.setBackground(columnBackground(c,false));dropColumns.put(box,c);LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);box.addView(head);
         TextView toggle=text(c.optBoolean("collapsed")?"▸  ":"▾  ",20,INK,true);head.addView(toggle);
         TextView dot=text("●  ",20,parseColor(c.optString("color")),true);head.addView(dot);
-        TextView title=text(c.optString("name")+"  "+matches.size(),17,INK,true);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));head.addView(action("⋮",()->columnMenu(b,c)));
+        TextView title=text(c.optString("name")+"  "+matches.size(),17,INK,true);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));if (sharing == null || sharing.writable(b.optString("id"))) {
+            TextView add = action("+", () -> newWorkItem(b.optString("id"), c.optString("id")));
+            add.setContentDescription(getString(R.string.new_work_item));
+            head.addView(add);
+        }
+        head.addView(action("⋮",()->columnMenu(b,c)));
         LinearLayout body=vertical();box.addView(body);body.setVisibility(c.optBoolean("collapsed")?View.GONE:View.VISIBLE);
         head.setContentDescription((c.optBoolean("collapsed")?"Expand ":"Collapse ")+c.optString("name"));
         head.setOnClickListener(v->{boolean was=c.optBoolean("collapsed"),next=!was;put(c,"collapsed",next);if(!save()){put(c,"collapsed",was);return;}body.setVisibility(next?View.GONE:View.VISIBLE);toggle.setText(next?"▸  ":"▾  ");head.setContentDescription((next?"Expand ":"Collapse ")+c.optString("name"));});
         renderCustomButtons(body,b,"column",c);
-        JSONArray cards=array(c,"cards");for(WorkItemQuery.Row match:matches){JSONObject card=match.card;LinearLayout cardView=boardCard(b,c,card);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(7);body.addView(swipeableCard(cardView,b,c,card,!boardQuery(b).active()),p);cardViews.put(card.optString("id"),cardView);}if(sharing==null||sharing.writable(b.optString("id")))body.addView(action("+ Add work item",()->input("New work item","Title","",name->{JSONObject card=put(put(put(obj(),"id",id()),"title",name),"tasks",arr());put(card,"comments",arr());cards.put(card);save();show();})));
+        for(WorkItemQuery.Row match:matches){JSONObject card=match.card;LinearLayout cardView=boardCard(b,c,card);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(7);body.addView(swipeableCard(cardView,b,c,card,!boardQuery(b).active()),p);cardViews.put(card.optString("id"),cardView);}
+    }
+    private void newWorkItem(String boardId, String columnId) {
+        JSONObject board = find(array(data, "boards"), boardId);
+        if (board == null || col(board, columnId) == null) {
+            error("Column unavailable", "Choose a column that is still on this board.");
+            return;
+        }
+        if (sharing != null && !sharing.writable(boardId)) {
+            error("Read-only board", "You need write access to add work items.");
+            return;
+        }
+        input(getString(R.string.new_work_item), "Title", "", name -> mutateBoard(board, draft -> {
+            if (sharing != null && !sharing.writable(boardId)) throw new JSONException("Write access was removed.");
+            JSONObject column = col(draft, columnId);
+            if (column == null) throw new JSONException("Column no longer exists.");
+            JSONObject card = new JSONObject().put("id", id()).put("title", name)
+                    .put("tasks", new JSONArray()).put("comments", new JSONArray());
+            array(column, "cards").put(card);
+        }));
     }
     private LinearLayout boardCard(JSONObject board,JSONObject column,JSONObject card){
         LinearLayout view=vertical();view.setPadding(dp(12),dp(12),dp(12),dp(12));view.setBackground(workItemBackground(card,0));

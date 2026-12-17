@@ -27,7 +27,7 @@ public final class BoardWidgetRows extends RemoteViewsService {
         @Override public void onCreate() {}
         @Override public void onDestroy() {}
         @Override public int getCount() { return rows.size(); }
-        @Override public int getViewTypeCount() { return 1; }
+        @Override public int getViewTypeCount() { return 2; }
         @Override public boolean hasStableIds() { return false; }
         @Override public long getItemId(int position) { return position; }
         @Override public RemoteViews getLoadingView() { return null; }
@@ -52,8 +52,16 @@ public final class BoardWidgetRows extends RemoteViewsService {
                 JSONArray cards = BoardWidget.array(column, "cards");
                 boolean closed = collapsed.contains(columnId);
                 String heading = getString(R.string.board_widget_column_count, column.optString("name"), cards.length());
-                next.add(row((closed ? "▸  " : "▾  ") + heading, 0xFFDBD6FF, 0xFF303650, 12,
-                        new Intent().putExtra(BoardWidget.BOARD, boardId).putExtra(BoardWidget.COLUMN, columnId)));
+                JSONObject shared = board.optJSONObject("_shared");
+                boolean writable = shared == null || BoardPermissions.writable(shared.optString("role"));
+                RemoteViews header = new RemoteViews(getPackageName(), R.layout.board_widget_column_header);
+                Intent click = new Intent().putExtra(BoardWidget.BOARD, boardId).putExtra(BoardWidget.COLUMN, columnId);
+                header.setTextViewText(R.id.widget_column_heading, (closed ? "▸  " : "▾  ") + heading);
+                header.setOnClickFillInIntent(R.id.widget_column_heading, click);
+                header.setViewVisibility(R.id.widget_new_item, writable ? android.view.View.VISIBLE : android.view.View.GONE);
+                if (writable) header.setOnClickFillInIntent(R.id.widget_new_item,
+                        new Intent(click).setAction(BoardWidget.NEW_ITEM));
+                next.add(header);
                 if (closed) continue;
                 if (cards.length() == 0) next.add(row(getString(R.string.board_widget_no_items), 0xFFD3DCEB, 0xFF182235, 24, null));
                 for (int i = 0; i < cards.length(); i++) {
