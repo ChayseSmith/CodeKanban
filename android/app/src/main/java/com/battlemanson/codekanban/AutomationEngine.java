@@ -9,7 +9,8 @@ final class AutomationEngine {
     static final String[] TRIGGERS={"created","updated","moved","conditions","buttonTap","buttonDoubleTap","buttonLongPress",SWIPE_LEFT,SWIPE_RIGHT};
     static final String[] FIELDS={"column","previousColumn","ageHours","columnAgeHours","title","description","labels","priority","points","difficulty","overdue","tasksComplete"};
     static final String[] OPS={"eq","ne","contains","gte","lte"};
-    static final String[] ACTIONS={"color","clearColor","completeTasks","reopenTasks","reminder","label","priority","points","difficulty","resetColumnAge","setColumnAgeHours","resetItemAge","setItemAgeHours","title","description","due","clearDue","moveToColumn"};
+    static final String ARCHIVE = "archive";
+    static final String[] ACTIONS={"color","clearColor","completeTasks","reopenTasks","reminder","label","priority","points","difficulty","resetColumnAge","setColumnAgeHours","resetItemAge","setItemAgeHours","title","description","due","clearDue","moveToColumn",ARCHIVE};
     static final class Item {
         final JSONObject board,card;
         JSONObject column;
@@ -78,7 +79,12 @@ final class AutomationEngine {
                     || !inScope(rule, item)) continue;
             try {
                 validate(rule);
-                if (matches(rule, item, before, now)) names.add(rule.getString("name"));
+                if (!matches(rule, item, before, now)) continue;
+                names.add(rule.getString("name"));
+                JSONArray actions = rule.getJSONArray("actions");
+                for (int j = 0; j < actions.length(); j++) {
+                    if (ARCHIVE.equals(actions.getJSONObject(j).getString("type"))) return names;
+                }
             } catch (JSONException invalid) {
                 // Invalid rules are skipped during execution too.
             }
@@ -110,7 +116,7 @@ final class AutomationEngine {
         }
         JSONObject eventSnapshot=BoardTemplate.copy(draft);List<Item> events=items(eventSnapshot);JSONArray rules=draft.optJSONArray("automations");if(rules==null)return !original.equals(draft.toString());
         JSONObject state=draft.optJSONObject("automationState");if(state==null){state=new JSONObject();draft.put("automationState",state);}
-        Set<String> activeRules=new HashSet<>();
+        Set<String> activeRules=new HashSet<>(), archived=new HashSet<>();
         for(int r=0;r<rules.length();r++){JSONObject rule=rules.getJSONObject(r);String rid=rule.optString("id");activeRules.add(rid);
             if(!rule.optBoolean("enabled",true)){state.remove(rid);continue;}
             try{validate(rule);}catch(JSONException invalid){rule.put("error",invalid.getMessage());continue;}
@@ -121,7 +127,7 @@ final class AutomationEngine {
             if(buttonRule&&(button==null||!rule.optString("buttonId").equals(button.button)||!rule.optString("buttonSource","any").equals("any")&&!rule.optString("buttonSource").equals(button.source)))continue;
             rule.remove("error");JSONObject matches=state.optJSONObject(rid);if(matches==null){matches=new JSONObject();state.put(rid,matches);}
             Set<String> live=new HashSet<>();
-            for(int i=0;i<events.size();i++){Item event=events.get(i),target=current.get(i),before=previous(event,old,events);String key=event.key();live.add(key);if(!canWrite.test(event.board.optString("id")))continue;
+            for(int i=0;i<events.size();i++){Item event=events.get(i),target=current.get(i),before=previous(event,old,events);String key=event.key();if(archived.contains(key))continue;live.add(key);if(!canWrite.test(event.board.optString("id")))continue;
                 if(!inScope(rule,event)){matches.remove(key);continue;}
                 if((buttonRule&&!button.includes(event))||(swipeRule&&!swipe.includes(event)))continue;
                 boolean match=matches(rule,event,before,now),was=matches.optBoolean(key);if(match)matches.put(key,true);else matches.remove(key);
@@ -132,6 +138,12 @@ final class AutomationEngine {
                 boolean applied=false;
                 for(int a=0;a<actions.length();a++){
                     JSONObject action=actions.getJSONObject(a);
+                    if (ARCHIVE.equals(action.getString("type"))) {
+                        WorkItemArchive.archive(target.board, target.card.getString("id"), now);
+                        archived.add(key);
+                        applied = true;
+                        break;
+                    }
                     if("moveToColumn".equals(action.getString("type")))applied|=moveToColumn(target,action.optString("value").trim(),now);
                     else{act(target.card,action,rid,now,device);applied=true;}
                 }
@@ -143,7 +155,7 @@ final class AutomationEngine {
         // This survives closing the app until after the next stale threshold.
         for(int r=0;r<rules.length();r++){JSONObject rule=rules.getJSONObject(r);if(!rule.optBoolean("enabled",true)||!rule.optString("trigger").equals("conditions")||rule.has("error"))continue;
             JSONObject remembered=state.optJSONObject(rule.optString("id"));if(remembered==null)continue;
-            for(Item item:current)if(remembered.optBoolean(item.key())&&!matches(rule,item,previous(item,old,current),now))remembered.remove(item.key());
+            for(Item item:current)if(remembered.optBoolean(item.key())&&(archived.contains(item.key())||!matches(rule,item,previous(item,old,current),now)))remembered.remove(item.key());
         }
         for(String key:new ArrayList<>(keys(state)))if(!activeRules.contains(key))state.remove(key);
         return !original.equals(draft.toString());
@@ -212,7 +224,12 @@ final class AutomationEngine {
         JSONArray liveBoards=live.optJSONArray("boards"),savedBoards=saved.optJSONArray("boards");
         if(liveBoards!=null&&savedBoards!=null)for(int b=0;b<liveBoards.length();b++){
             JSONObject board=liveBoards.getJSONObject(b);
-            JSONArray liveColumns=board.getJSONArray("columns"),savedColumns=savedBoards.getJSONObject(b).getJSONArray("columns");
+            JSONObject savedBoard = savedBoards.getJSONObject(b);
+            if (WorkItemArchive.cards(savedBoard).length() > WorkItemArchive.cards(board).length()) {
+                board.put("templateData", savedBoard.getJSONObject("templateData"));
+                board.put("vscodeArchivedNative", savedBoard.getJSONObject("vscodeArchivedNative"));
+            }
+            JSONArray liveColumns=board.getJSONArray("columns"),savedColumns=savedBoard.getJSONArray("columns");
             for(int c=0;c<liveColumns.length();c++){
                 JSONArray liveColumn=liveColumns.getJSONObject(c).getJSONArray("cards");
                 JSONArray savedColumn=savedColumns.getJSONObject(c).getJSONArray("cards");

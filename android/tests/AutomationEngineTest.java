@@ -65,6 +65,25 @@ public final class AutomationEngineTest {
 
     public static void main(String[] args)throws Exception{
         swipeAutomations();
+        JSONObject archiveLive = fixture();
+        JSONArray archiveRules = archiveLive.getJSONArray("automations");
+        archiveRules.put(rule("swipeLeft", new JSONArray(), new JSONArray()
+                .put(action("label", "finished")).put(action("moveToColumn", "Done")).put(action("archive", ""))
+                .put("name", "Archive finished item"));
+        archiveRules.put(rule("swipeLeft", new JSONArray(), new JSONArray().put(action("archive", ""))).put("id", "later"));
+        JSONObject archiveDraft = BoardTemplate.copy(archiveLive);
+        AutomationEngine.Swipe archiveSwipe = new AutomationEngine.Swipe("board", "item", "swipeLeft");
+        check(AutomationEngine.swipeNames(archiveLive, archiveLive, AutomationEngine.items(archiveLive).get(0),
+                "swipeLeft", NOW).equals(java.util.List.of("Archive finished item")), "Preview stops at archive");
+        AutomationEngine.run(archiveDraft, archiveLive, NOW, "device", null, archiveSwipe, id -> true);
+        AutomationEngine.adopt(archiveLive, archiveDraft);
+        JSONObject archivedBoard = archiveLive.getJSONArray("boards").getJSONObject(0);
+        check(AutomationEngine.items(archiveLive).isEmpty(), "Archived item is removed from active columns");
+        JSONObject archivedCard = WorkItemArchive.cards(archivedBoard).getJSONObject(0);
+        check("done".equals(archivedCard.getString("listId")), "Archive remembers the column at the time of archiving");
+        JSONObject restored = WorkItemArchive.details(archivedBoard, archivedCard);
+        check("finished".equals(restored.getString("labels")) && restored.has("archiveHistory"), "Archive retains prior actions and history");
+        check(!archiveLive.getJSONArray("automations").getJSONObject(1).has("runCount"), "Later rules skip archived items");
         JSONObject data=fixture(),baseline=BoardTemplate.copy(data);
         data.getJSONArray("automations").put(rule("moved",new JSONArray().put(condition("column","eq","Done")),new JSONArray().put(action("completeTasks","")).put(action("reminder","60"))));
         JSONObject moved=move(data);AutomationEngine.run(data,baseline,NOW,"device-one");
