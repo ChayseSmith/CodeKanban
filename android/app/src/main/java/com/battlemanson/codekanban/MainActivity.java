@@ -481,14 +481,15 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
 
     /** A horizontal swipe runs a rule; holding first reserves the gesture for card pickup. */
     private final class CardTouch implements View.OnTouchListener {
-        private static final long MENU_RELEASE_WINDOW_MS=500;
         private final JSONObject board,from,card;
-        private final int slop=ViewConfiguration.get(MainActivity.this).getScaledTouchSlop();
+        private final int slop = ViewConfiguration.get(MainActivity.this).getScaledTouchSlop();
+        private final int holdSlop = Math.max(slop, dp(14));
+        private final int dragSlop = Math.max(2 * slop, dp(18));
         private final TextView swipeIndicator;
         private String previewTrigger;
         private final boolean allowDrag;
         private View source,highlight; private TextView ghost;
-        private boolean held,moved,cancelled,scrollScheduled,swiping,swipeReady; private float downX,downY,x,y; private long pickedUpAt, touchStartedAt;
+        private boolean held,moved,cancelled,scrollScheduled,swiping,swipeReady; private float downX,downY,holdX,holdY,x,y; private long touchStartedAt;
         private final Rect scrollBounds = new Rect();
         private final int[] screenOrigin = new int[2];
         private ScrollView dragScroll;
@@ -505,8 +506,10 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         };
         private void pickUpCard(){
             if(cancelled||source==null||!source.isAttachedToWindow())return;
-            if(!allowDrag||!preferenceWritable(board.optString("id"))){cancelled=source.performLongClick();return;}
-            held=true;pickedUpAt=android.os.SystemClock.uptimeMillis();source.getParent().requestDisallowInterceptTouchEvent(true);
+            held=true;
+            holdX=x;
+            holdY=y;
+            source.getParent().requestDisallowInterceptTouchEvent(true);
             source.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             source.setAlpha(.45f);
         }
@@ -553,11 +556,18 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                     if(cancelled)return true;
                     x=event.getRawX();y=event.getRawY();
                     float dx=x-downX,dy=y-downY;
-                    if(!moved&&Math.hypot(dx,dy)>slop){
+                    if (held) {
+                        if (!moved && Math.hypot(x-holdX,y-holdY)>dragSlop) {
+                            moved=true;
+                            if (allowDrag && preferenceWritable(board.optString("id"))) createGhost();
+                        }
+                        if (ghost != null) {positionGhost();updateTarget();scheduleDragScroll();}
+                        return true;
+                    }
+                    if(!moved&&Math.hypot(dx,dy)>holdSlop){
                         moved=true;
                         view.removeCallbacks(pickup);
-                        if(held)createGhost();
-                        else if(Math.abs(dx)>Math.abs(dy)*1.5f&&Math.abs(dx)>slop&&(sharing==null||sharing.writable(board.optString("id")))){
+                        if(Math.abs(dx)>Math.abs(dy)*1.5f&&(sharing==null||sharing.writable(board.optString("id")))){
                             swiping=true;
                             view.getParent().requestDisallowInterceptTouchEvent(true);
                             long wait = touchStartedAt + AutomationEngine.QUICK_SWIPE_MS + 1
@@ -569,7 +579,6 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                         updateSwipe(view,dx,android.os.SystemClock.uptimeMillis()-touchStartedAt);
                         return true;
                     }
-                    if(held&&moved){positionGhost();updateTarget();scheduleDragScroll();}
                     return true;
                 case android.view.MotionEvent.ACTION_UP:
                     if(cancelled)return true;
@@ -582,9 +591,12 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                         if(committed)runSwipe(board,card,trigger);
                         return true;
                     }
-                    if(held&&moved)finishDrag(view);
-                    else if(held){boolean quickRelease=event.getEventTime()-pickedUpAt>=0 && event.getEventTime()-pickedUpAt<=MENU_RELEASE_WINDOW_MS;cleanup();if(quickRelease)cardMenu(board,from,card);}
-                    else {cleanup();if(!moved)view.performClick();}
+                    if (ghost != null) finishDrag(view);
+                    else if (held) {
+                        boolean openMenu = !moved && Math.hypot(x-holdX,y-holdY)<=dragSlop;
+                        cleanup();
+                        if (openMenu) cardMenu(board,from,card);
+                    } else {cleanup();if(!moved)view.performClick();}
                     return true;
                 case android.view.MotionEvent.ACTION_POINTER_DOWN:
                 case android.view.MotionEvent.ACTION_CANCEL:
