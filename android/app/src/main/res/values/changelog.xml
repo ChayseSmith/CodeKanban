@@ -4,6 +4,7 @@
     <string name="changelog_title">Changelog · Build %1$d</string>
     <!-- Add dated, user-facing Android changes at the top. These notes ship with each build. -->
     <string name="changelog_entries"><b>December 17, 2026</b>\n
+        • The Beta channel shows the latest build status in Updates.\n
         • Schedule recurring work items by minutes, hours, days, weeks, months, or years. Weekly and monthly schedules can include specific days.\n
         • When a completed work item recurs, it and its active children return to the first column with their checklists cleared. The recurring item tracks its reset count.\n
         • Automations can check whether a recurring schedule is configured.\n\n

@@ -39,6 +39,8 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private final Runnable automationTick=new Runnable(){@Override public void run(){if(hasWindowFocus())evaluateAutomations();updateHandler.postDelayed(this,60_000);}};
     private JSONObject data; private String current="", tab="boards"; private LinearLayout root, content; private ScrollView boardScroll;
     private boolean skipNextUpdateCheck, defaultColumnsExpanded, updatesExpanded, backupExpanded;
+    private final BetaBuildStatus betaBuildStatus = new BetaBuildStatus(this);
+    private TextView betaBuildRow;
     private final android.os.Handler updateHandler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable betaUpdateCheck=new Runnable(){@Override public void run(){new UpdateManager(MainActivity.this).checkPeriodically();updateHandler.postDelayed(this,UpdatePolling.INTERVAL);}};
     @Override public android.content.SharedPreferences getSharedPreferences(String name,int mode){return super.getSharedPreferences(ViewAs.scope()+name,mode);}
@@ -83,7 +85,8 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         if(ViewAs.active()){try{if(!boardsFile().exists()){data=ViewAs.seed();String theme=data.optString("themeMode","device"),channel=data.optString("releaseChannel","stable");getPreferences(MODE_PRIVATE).edit().putString("themeMode",theme).apply();getSharedPreferences("app_updates",MODE_PRIVATE).edit().putString("channel",channel).apply();try(FileOutputStream out=new FileOutputStream(boardsFile())){out.write(data.toString().getBytes(StandardCharsets.UTF_8));}if(!theme.equals(themeMode()))throw new IOException("Could not initialize viewed settings");}}catch(Exception e){resetCloud();ViewAs.end();recreate();return;}}
         load();if(data!=null)try{automationBaseline=BoardTemplate.copy(data);}catch(JSONException e){error("Could not initialize automations",e.getMessage());}migrateLegacyReminders();if(data!=null)try{if(ReminderSubscriptions.prepare(this,data,false))save();}catch(JSONException e){error("Could not initialize reminder subscriptions",e.getMessage());}if(getIntent().getBooleanExtra("settingsOpen",false)){tab="settings";getIntent().removeExtra("settingsOpen");}cloudSync=CloudSync.get(this);sharing=CloudSharing.get(this);developerAccess=DeveloperAccess.get(this);accountSettings=new AccountSettings(this);preferenceRanking=new UserPreferenceDialog(this,this);ViewAs.onRevoked(message->{endViewing(true);Toast.makeText(this,message,Toast.LENGTH_LONG).show();});show();openReminder(getIntent());
     }
-    @Override protected void onResume(){super.onResume();ViewAs.register();if(accountSettings!=null)accountSettings.attach();if(developerAccess!=null)developerAccess.attach(this);if(cloudSync!=null&&data!=null)cloudSync.attach(this);if(sharing!=null&&data!=null)sharing.attach(this);UpdateManager.attach(this);updateHandler.removeCallbacks(betaUpdateCheck);updateHandler.postDelayed(betaUpdateCheck,UpdatePolling.INTERVAL);updateHandler.removeCallbacks(automationTick);updateHandler.postDelayed(automationTick,60_000);evaluateAutomations();syncReminders();if(ViewAs.active()&&!ViewAs.guest()&&cloudSync!=null&&!cloudSync.linked()&&!cloudSync.busy())cloudSync.link(ViewAs.uploadOnConnect());openWidgetItem(getIntent());UpdateManager updates=new UpdateManager(this);boolean pending=updates.resumePending();if(skipNextUpdateCheck)skipNextUpdateCheck=false;else if(!pending&&data!=null)updates.checkOnResume();}
+    @Override protected void onResume(){super.onResume();betaBuildStatus.resume();ViewAs.register();if(accountSettings!=null)accountSettings.attach();if(developerAccess!=null)developerAccess.attach(this);if(cloudSync!=null&&data!=null)cloudSync.attach(this);if(sharing!=null&&data!=null)sharing.attach(this);UpdateManager.attach(this);updateHandler.removeCallbacks(betaUpdateCheck);updateHandler.postDelayed(betaUpdateCheck,UpdatePolling.INTERVAL);updateHandler.removeCallbacks(automationTick);updateHandler.postDelayed(automationTick,60_000);evaluateAutomations();syncReminders();if(ViewAs.active()&&!ViewAs.guest()&&cloudSync!=null&&!cloudSync.linked()&&!cloudSync.busy())cloudSync.link(ViewAs.uploadOnConnect());openWidgetItem(getIntent());UpdateManager updates=new UpdateManager(this);boolean pending=updates.resumePending();if(skipNextUpdateCheck)skipNextUpdateCheck=false;else if(!pending&&data!=null)updates.checkOnResume();}
+    @Override protected void onPause(){betaBuildStatus.pause();super.onPause();}
     @Override protected void onStop(){if(preferenceRanking!=null)preferenceRanking.suspend();if(accountSettings!=null)accountSettings.detach();if(developerAccess!=null)developerAccess.detach(this);if(sharing!=null)sharing.detach(this);if(cloudSync!=null)cloudSync.detach(this);updateHandler.removeCallbacks(automationTick);updateHandler.removeCallbacks(betaUpdateCheck);UpdateManager.detach(this);super.onStop();}
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==2001)syncReminders();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent!=null&&"com.battlemanson.codekanban.OPEN_REMINDER".equals(intent.getAction()))skipNextUpdateCheck=true;openReminder(intent);}
@@ -186,7 +189,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private void pad(View v,int n){v.setPadding(dp(n),dp(n),dp(n),dp(n));}
     private TextView action(String title,Runnable r){TextView t=text(title,15,ACCENT,true);pad(t,12);t.setGravity(Gravity.CENTER);t.setOnClickListener(v->r.run());return t;}
-    private void show(){if(data==null)return;root=vertical();root.setBackgroundColor(BG);
+    private void show(){betaBuildRow=null;if(data==null){betaBuildStatus.bind(null);return;}root=vertical();root.setBackgroundColor(BG);
         root.setOnApplyWindowInsetsListener((view,insets)->{
             int left,top,right,bottom;
             if(android.os.Build.VERSION.SDK_INT>=30){
@@ -209,8 +212,9 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);LinearLayout nav=new LinearLayout(this);scroll.addView(nav);header.addView(scroll);
         nav.addView(action("Boards",()->{if(tab.equals("boards"))current="";tab="boards";show();}));nav.addView(action("All work",()->{tab="all";show();}));nav.addView(action("Reminders",()->{tab="reminders";show();}));nav.addView(action("Automations",()->{tab="automations";show();}));nav.addView(action("Settings",()->{tab="settings";show();}));
         ScrollView sv=new ScrollView(this);boardScroll=sv;sv.setFillViewport(true);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));content=vertical();content.setPadding(dp(16),dp(16),dp(16),dp(28));sv.addView(content);
-        if(ViewAs.active()&&!ViewAs.guest()&&!cloudSync.linked()){empty("Connecting to the viewed user’s boards…\n"+cloudSync.status());button("Retry connection",()->cloudSync.link(ViewAs.uploadOnConnect()));return;}
+        if(ViewAs.active()&&!ViewAs.guest()&&!cloudSync.linked()){empty("Connecting to the viewed user’s boards…\n"+cloudSync.status());button("Retry connection",()->cloudSync.link(ViewAs.uploadOnConnect()));betaBuildStatus.bind(null);return;}
         if(tab.equals("settings"))settings();else if(tab.equals("all"))all();else if(tab.equals("reminders"))remindersView();else if(tab.equals("automations"))automationsView();else if(board()==null)boards();else boardView();
+        betaBuildStatus.bind(betaBuildRow);
         if(preferenceRanking!=null)root.post(()->{if(hasWindowFocus())preferenceRanking.resume();});
     }
     private String path(JSONObject b){ArrayList<String> parts=new ArrayList<>();HashSet<String> seen=new HashSet<>();while(b!=null&&seen.add(b.optString("id"))){parts.add(b.optString("name"));b=find(array(data,"boards"),b.optString("parent"));}Collections.reverse(parts);return android.text.TextUtils.join(" / ",parts);}
@@ -750,11 +754,18 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         if(backupExpanded)backupView();
         TextView updatesToggle=action((updatesExpanded?"▾":"▸")+"  Updates",()->{updatesExpanded=!updatesExpanded;show();});updatesToggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);updatesToggle.setContentDescription((updatesExpanded?"Collapse":"Expand")+" Updates");content.addView(updatesToggle);
         if(updatesExpanded){
-        button("Check for updates",()->new UpdateManager(this).check(true));
+        button("Check for updates",()->{betaBuildStatus.refresh(true);new UpdateManager(this).check(true);});
         button(getString(R.string.changelog), this::showChangelog);
         TextView channelLabel=text("Release channel",16,INK,true);content.addView(channelLabel);
         Spinner channel=new Spinner(this);channel.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Stable","Beta"}));
-        channel.setSelection("beta".equals(getSharedPreferences("app_updates",MODE_PRIVATE).getString("channel","stable"))?1:0);content.addView(channel);
+        boolean beta = "beta".equals(getSharedPreferences("app_updates", MODE_PRIVATE).getString("channel", "stable"));
+        channel.setSelection(beta ? 1 : 0);
+        content.addView(channel);
+        if (beta) {
+            betaBuildRow = text("", 14, MUTED, false);
+            betaBuildRow.setPadding(0, dp(8), 0, dp(8));
+            content.addView(betaBuildRow);
+        }
         channel.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){String selected=position==1?"beta":"stable";String previous=getSharedPreferences("app_updates",MODE_PRIVATE).getString("channel","stable");if(!selected.equals(previous)){getSharedPreferences("app_updates",MODE_PRIVATE).edit().putString("channel",selected).apply();if(ViewAs.guest())save();else if(accountSettings!=null)accountSettings.localSaved();show();new UpdateManager(MainActivity.this).check(true);}}});
 
         }
