@@ -1,5 +1,6 @@
 <resources>
     <string name="board_widget_name">Code Kanban board</string>
+    <string name="board_widget_collapse_all">Collapse all columns</string>
     <string name="board_widget_configure">Configure widget</string>
     <string name="board_widget_choose">Choose a board</string>
     <string name="board_widget_unavailable">Board or column unavailable. Tap the gear to configure.</string>

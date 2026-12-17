@@ -27,6 +27,17 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/widget_collapse_all"
+            android:layout_width="48dp"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/board_widget_collapse_all"
+            android:gravity="center"
+            android:text="⇈"
+            android:textColor="#DBD6FF"
+            android:textSize="24sp"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/widget_configure"
             android:layout_width="48dp"
             android:layout_height="match_parent"

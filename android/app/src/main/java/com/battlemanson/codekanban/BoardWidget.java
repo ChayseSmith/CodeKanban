@@ -24,6 +24,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 public final class BoardWidget extends AppWidgetProvider {
+    static final String COLLAPSE_ALL = "com.battlemanson.codekanban.WIDGET_COLLAPSE_ALL";
     static final String OPEN_ITEM = "com.battlemanson.codekanban.OPEN_WIDGET_ITEM";
     static final String BOARD = "boardId";
     static final String COLUMN = "columnId";
@@ -44,6 +45,29 @@ public final class BoardWidget extends AppWidgetProvider {
 
     static Set<String> collapsed(Context context, int id) {
         return new HashSet<>(settings(context).getStringSet(id + ":collapsed", java.util.Collections.emptySet()));
+    }
+
+    static void setCollapsed(Context context, int id, Set<String> columns) {
+        settings(context).edit().putStringSet(id + ":collapsed", columns).apply();
+        AppWidgetManager.getInstance(context).notifyAppWidgetViewDataChanged(id, R.id.widget_rows);
+    }
+
+    static void collapseAll(Context context, int id) {
+        String boardId = boardId(context, id);
+        if (boardId.isEmpty()) return;
+        String selectedColumn = columnId(context, id);
+        JSONArray columns = array(find(boards(context), boardId), "columns");
+        Set<String> collapsed = collapsed(context, id);
+        boolean changed = false;
+        for (int i = 0; i < columns.length(); i++) {
+            JSONObject column = columns.optJSONObject(i);
+            if (column == null) continue;
+            String columnId = column.optString("id");
+            if (!columnId.isEmpty() && (selectedColumn.isEmpty() || selectedColumn.equals(columnId))) {
+                changed |= collapsed.add(columnId);
+            }
+        }
+        if (changed) setCollapsed(context, id, collapsed);
     }
 
     static void configure(Context context, int id, String board, String column) {
@@ -121,6 +145,12 @@ public final class BoardWidget extends AppWidgetProvider {
         JSONObject column = columnId.isEmpty() ? null : find(array(board, "columns"), columnId);
         String title = board == null ? context.getString(R.string.board_widget_name) : board.optString("name");
         if (column != null) title = column.optString("name") + " · " + title;
+        boolean hasColumns = columnId.isEmpty() ? array(board, "columns").length() > 0 : column != null;
+        views.setViewVisibility(R.id.widget_collapse_all, hasColumns ? android.view.View.VISIBLE : android.view.View.GONE);
+        Intent collapseAll = intent(context, BoardWidgetActionActivity.class, id)
+                .setAction(COLLAPSE_ALL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        views.setOnClickPendingIntent(R.id.widget_collapse_all, PendingIntent.getActivity(context, id, collapseAll,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         views.setTextViewText(R.id.widget_title, title);
         int empty = boardId.isEmpty() ? R.string.board_widget_choose
                 : board == null || (!columnId.isEmpty() && column == null)

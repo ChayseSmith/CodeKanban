@@ -20,6 +20,10 @@ public final class BoardWidgetActionActivity extends Activity {
     private void handle(Intent click) {
         int id = click.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
         if (!BoardWidget.isWidget(this, id)) return;
+        if (BoardWidget.COLLAPSE_ALL.equals(click.getAction())) {
+            BoardWidget.collapseAll(this, id);
+            return;
+        }
         String boardId = BoardWidget.boardId(this, id);
         String selectedColumn = BoardWidget.columnId(this, id);
         String columnId = click.getStringExtra(BoardWidget.COLUMN);
@@ -33,8 +37,7 @@ public final class BoardWidgetActionActivity extends Activity {
         if (cardId == null) {
             Set<String> collapsed = BoardWidget.collapsed(this, id);
             if (!collapsed.remove(columnId)) collapsed.add(columnId);
-            BoardWidget.settings(this).edit().putStringSet(id + ":collapsed", collapsed).apply();
-            AppWidgetManager.getInstance(this).notifyAppWidgetViewDataChanged(id, R.id.widget_rows);
+            BoardWidget.setCollapsed(this, id, collapsed);
             return;
         }
         if (ViewAs.active()) {
