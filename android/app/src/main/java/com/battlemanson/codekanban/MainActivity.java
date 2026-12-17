@@ -28,7 +28,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private AlertDialog currentCardEditor;
     private UserPreferenceDialog preferenceRanking;
     private AccountSettings accountSettings;private boolean applyingAccountSettings;
-    private DeveloperAccess developerAccess;private boolean developerExpanded,developerUiDirty;private AlertDialog developerInviteDialog;
+    private DeveloperAccess developerAccess;private boolean developerExpanded,developerUiDirty;private AlertDialog developerInviteDialog,firestoreUsageDialog;
     private final Map<String,WorkItemQuery> boardQueries=new HashMap<>();private final Set<String> expandedQueries=new HashSet<>();
     private CloudSharing sharing;
     private CloudSync cloudSync;private boolean applyingCloud,cloudExpanded;private TextView cloudStatusLabel;
@@ -940,7 +940,11 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             task.addOnCompleteListener(this,result->{dialog.getButton(-1).setEnabled(true);dialog.getButton(-3).setEnabled(true);if(result.isSuccessful()){dialog.dismiss();show();}else password.setError(result.getException()==null?"Sign-in failed":result.getException().getMessage());});});});dialog.show();
     }
     @Override public void developerAccessChanged(){
-        if(!developerAccess.isDeveloper()){developerExpanded=false;if(developerInviteDialog!=null)developerInviteDialog.dismiss();}
+        if(!developerAccess.isDeveloper()){
+            developerExpanded=false;
+            if(developerInviteDialog!=null)developerInviteDialog.dismiss();
+            if(firestoreUsageDialog!=null)firestoreUsageDialog.dismiss();
+        }
         developerUiDirty=true;if(hasWindowFocus()&&"settings".equals(tab)){developerUiDirty=false;refreshKeepingScroll();}
     }
     private void developerResult(String message){if(message!=null)error("Developer access",message);else{Toast.makeText(this,"Saved",Toast.LENGTH_SHORT).show();show();}}
@@ -1004,7 +1008,17 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         channel.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){String selected=position==1?"beta":"stable";String previous=getSharedPreferences("app_updates",MODE_PRIVATE).getString("channel","stable");if(!selected.equals(previous)){getSharedPreferences("app_updates",MODE_PRIVATE).edit().putString("channel",selected).apply();if(ViewAs.guest())save();else if(accountSettings!=null)accountSettings.localSaved();show();new UpdateManager(MainActivity.this).check(true);}}});
 
         }
-        if(developerAccess!=null&&developerAccess.isDeveloper()){TextView toggle=action((developerExpanded?"▾":"▸")+"  Developer settings",()->{developerExpanded=!developerExpanded;show();});toggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);content.addView(toggle);if(developerExpanded){if(!ViewAs.active())button("View as user",this::viewAsUser);button("Invite developers",this::inviteDeveloper);button("Your pending developer invitations",this::pendingDeveloperInvitations);empty("Additional developer configuration will appear here in future updates. Developer access can only be removed through Firestore administration.");}}
+        if(developerAccess!=null&&developerAccess.isDeveloper()){TextView toggle=action((developerExpanded?"▾":"▸")+"  Developer settings",()->{developerExpanded=!developerExpanded;show();});toggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);content.addView(toggle);if(developerExpanded){if(!ViewAs.active()){
+            button("View as user",this::viewAsUser);
+            button("Firestore usage",this::showFirestoreUsage);
+        }button("Invite developers",this::inviteDeveloper);button("Your pending developer invitations",this::pendingDeveloperInvitations);empty("Additional developer configuration will appear here in future updates. Developer access can only be removed through Firestore administration.");}}
+    }
+    private void showFirestoreUsage() {
+        java.util.function.BooleanSupplier authorized = () -> !ViewAs.active()
+                && developerAccess != null && developerAccess.isDeveloper();
+        if (authorized.getAsBoolean()) {
+            firestoreUsageDialog = FirestoreUsageDialog.show(this,authorized,ACCENT,INK,MUTED);
+        }
     }
     private void showChangelog() {
         android.text.SpannableString entries = new android.text.SpannableString(getText(R.string.changelog_entries));
