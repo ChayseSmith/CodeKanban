@@ -12,7 +12,8 @@ final class AutomationEngine {
     static final String[] FIELDS={"column","previousColumn","ageHours","columnAgeHours","title","description","labels","priority","points","difficulty","overdue","tasksComplete","recurring"};
     static final String[] OPS={"eq","ne","contains","gte","lte"};
     static final String ARCHIVE = "archive";
-    static final String[] ACTIONS={"color","clearColor","completeTasks","reopenTasks","reminder","label","priority","points","difficulty","resetColumnAge","setColumnAgeHours","resetItemAge","setItemAgeHours","title","description","due","clearDue","moveToColumn",ARCHIVE};
+    static final String MOVE_NEXT_COLUMN = "moveToNextColumn", MOVE_PREVIOUS_COLUMN = "moveToPreviousColumn";
+    static final String[] ACTIONS={"color","clearColor","completeTasks","reopenTasks","reminder","label","priority","points","difficulty","resetColumnAge","setColumnAgeHours","resetItemAge","setItemAgeHours","title","description","due","clearDue","moveToColumn",ARCHIVE,MOVE_NEXT_COLUMN,MOVE_PREVIOUS_COLUMN};
     static final class Item {
         final JSONObject board,card;
         JSONObject column;
@@ -150,14 +151,19 @@ final class AutomationEngine {
                 boolean applied=false;
                 for(int a=0;a<actions.length();a++){
                     JSONObject action=actions.getJSONObject(a);
-                    if (ARCHIVE.equals(action.getString("type"))) {
+                    String type = action.getString("type");
+                    if (ARCHIVE.equals(type)) {
                         WorkItemArchive.archive(target.board, target.card.getString("id"), now);
                         archived.add(key);
                         applied = true;
                         break;
                     }
-                    if("moveToColumn".equals(action.getString("type")))applied|=moveToColumn(target,action.optString("value").trim(),now);
-                    else{act(target.card,action,rid,now,device);applied=true;}
+                    switch (type) {
+                        case "moveToColumn": applied |= moveToColumn(target,action.optString("value").trim(),now); break;
+                        case MOVE_NEXT_COLUMN: applied |= moveRelative(target,1,now); break;
+                        case MOVE_PREVIOUS_COLUMN: applied |= moveRelative(target,-1,now); break;
+                        default: act(target.card,action,rid,now,device); applied=true;
+                    }
                 }
                 if(applied)rule.put("lastRunAt",now).put("runCount",rule.optLong("runCount")+1);
             }
@@ -203,6 +209,18 @@ final class AutomationEngine {
             if(destination!=null)return false;
             destination=column;
         }
+        return transfer(item,destination,now);
+    }
+
+    private static boolean moveRelative(Item item,int offset,long now)throws JSONException{
+        JSONArray columns=item.board.getJSONArray("columns");
+        for(int i=0;i<columns.length();i++){
+            if(columns.getJSONObject(i)==item.column)return transfer(item,columns.optJSONObject(i+offset),now);
+        }
+        return false;
+    }
+
+    private static boolean transfer(Item item,JSONObject destination,long now)throws JSONException{
         if(destination==null||!CardMoves.transfer(item.column,destination,item.card,()->true))return false;
         item.column=destination;
         item.card.put("columnEnteredAt",now);

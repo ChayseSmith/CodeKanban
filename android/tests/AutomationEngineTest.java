@@ -82,8 +82,30 @@ public final class AutomationEngineTest {
         check("hold".equals(card(data).optString("labels")),"A long swipe cannot also run quick or opposite-direction rules");
     }
 
+    static void adjacentColumnMoves() throws Exception {
+        JSONObject data = fixture();
+        JSONArray columns = data.getJSONArray("boards").getJSONObject(0).getJSONArray("columns");
+        columns.getJSONObject(1).put("name", "To Do");
+        JSONObject item = card(data);
+        JSONArray rules = data.getJSONArray("automations");
+        rules.put(rule("swipeRight", new JSONArray(), new JSONArray().put(action("moveToNextColumn", ""))).put("id", "next"));
+        rules.put(rule("swipeLeft", new JSONArray(), new JSONArray().put(action("moveToPreviousColumn", ""))).put("id", "previous"));
+        AutomationEngine.Swipe next = new AutomationEngine.Swipe("board", "item", "swipeRight");
+        AutomationEngine.Swipe previous = new AutomationEngine.Swipe("board", "item", "swipeLeft");
+        AutomationEngine.run(data, BoardTemplate.copy(data), NOW, "device", null, previous, id -> true);
+        check(card(data) == item && !rules.getJSONObject(1).has("runCount"), "Previous at the first column is a no-op");
+        AutomationEngine.run(data, BoardTemplate.copy(data), NOW+1, "device", null, next, id -> true);
+        check(columns.getJSONObject(1).getJSONArray("cards").getJSONObject(0) == item, "Next follows order even with duplicate titles");
+        AutomationEngine.run(data, BoardTemplate.copy(data), NOW+2, "device", null, next, id -> true);
+        check(rules.getJSONObject(0).getLong("runCount") == 1 && item.getLong("columnEnteredAt") == NOW+1,
+                "Next at the last column does not wrap or reset column age");
+        AutomationEngine.run(data, BoardTemplate.copy(data), NOW+3, "device", null, previous, id -> true);
+        check(card(data) == item && item.getLong("columnEnteredAt") == NOW+3, "Previous moves back and timestamps the move");
+    }
+
     public static void main(String[] args)throws Exception{
         longSwipes();
+        adjacentColumnMoves();
         swipeAutomations();
         JSONObject archiveLive = fixture();
         JSONArray archiveRules = archiveLive.getJSONArray("automations");

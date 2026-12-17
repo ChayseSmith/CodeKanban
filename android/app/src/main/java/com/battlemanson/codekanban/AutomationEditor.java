@@ -15,7 +15,7 @@ final class AutomationEditor {
     private static final String[] TRIGGER_LABELS={"Work item created","Work item updated","Work item moved to a column","Conditions become true (including age)","Button tapped","Button double-tapped","Button long-pressed","Work item swiped left","Work item swiped right","Long swipe left (swipe and hold)","Long swipe right (swipe and hold)"};
     private static final String[] FIELD_LABELS={"Column name","Previous column name","Item age (hours)","Column age (hours)","Title","Description","Labels","Priority","Story points","Difficulty","Due date overdue (true/false)","All tasks complete (true/false)","Recurring configured (true/false)"};
     private static final String[] OP_LABELS={"Equals","Does not equal","Contains","At least","At most"};
-    private static final String[] ACTION_LABELS={"Set card accent color","Clear card accent color","Complete all tasks","Reopen all tasks","Add reminder after minutes","Add label","Set priority","Set story points","Set difficulty","Reset column age to zero","Set column age (hours)","Reset item age to zero","Set item age (hours)","Set title","Set description","Set due date (YYYY-MM-DD)","Clear due date","Move to column","Move to archive"};
+    private static final String[] ACTION_LABELS={"Set card accent color","Clear card accent color","Complete all tasks","Reopen all tasks","Add reminder after minutes","Add label","Set priority","Set story points","Set difficulty","Reset column age to zero","Set column age (hours)","Reset item age to zero","Set item age (hours)","Set title","Set description","Set due date (YYYY-MM-DD)","Clear due date","Move to column","Move to archive","Move to next column","Move to previous column"};
     private final Activity activity;private final JSONObject data,rule;private final int ink,muted;private final Consumer<JSONObject> saved;
     private LinearLayout conditions,actions;private EditText name,buttonId;private Spinner scope,trigger,match,buttonSource;private CheckBox enabled;
     private final ArrayList<String> boardIds=new ArrayList<>();
@@ -86,11 +86,22 @@ final class AutomationEditor {
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Condition").setView(form).setNegativeButton("Cancel",null).setNeutralButton(position<0?null:"Remove",(d,w)->{rule.optJSONArray("conditions").remove(position);render();}).setPositiveButton("Done",null).create();
         dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{JSONObject c=new JSONObject().put("field",AutomationEngine.FIELDS[field.getSelectedItemPosition()]).put("op",AutomationEngine.OPS[op.getSelectedItemPosition()]).put("value",value.getText().toString());JSONArray cs=rule.getJSONArray("conditions");if(position<0)cs.put(c);else cs.put(position,c);render();dialog.dismiss();}catch(JSONException e){value.setError(e.getMessage());}}));dialog.show();
     }
+    private static boolean actionNeedsValue(String type) {
+        return !AutomationEngine.ARCHIVE.equals(type) && !AutomationEngine.MOVE_NEXT_COLUMN.equals(type)
+                && !AutomationEngine.MOVE_PREVIOUS_COLUMN.equals(type);
+    }
     private void action(JSONObject source,int position){
         LinearLayout form=vertical();form.setPadding(dp(20),dp(10),dp(20),dp(12));Spinner type=spinner(form,ACTION_LABELS,index(AutomationEngine.ACTIONS,source==null?"completeTasks":source.optString("type")));
         EditText value=input(form,source==null?"":source.optString("value"),"Column name, color, hours, minutes, text or date");
-        form.addView(text("Reset column age restarts its stale timer at zero. Set age uses hours, including decimals (0.5 = 30 minutes). Reset age, clear color, clear due date and complete/reopen tasks need no value. Move to column uses a unique column name on the current board. Move to archive needs no value and ends automation processing for that item. Color: #EF4444. Reminder delay: minutes. Due date: YYYY-MM-DD. Add Clear card accent color and Reset column age to the same button rule to clear staleness until it ages again.",13,muted));
+        Runnable showValue = () -> value.setVisibility(actionNeedsValue(AutomationEngine.ACTIONS[type.getSelectedItemPosition()])
+                ? View.VISIBLE : View.GONE);
+        type.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int index, long id) { showValue.run(); }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        showValue.run();
+        form.addView(text("Reset column age restarts its stale timer at zero. Set age uses hours, including decimals (0.5 = 30 minutes). Reset age, clear color, clear due date and complete/reopen tasks need no value. Move to column uses a unique column name on the current board. Next and previous use the order of columns on the board. Move to archive ends automation processing for that item. Color: #EF4444. Reminder delay: minutes. Due date: YYYY-MM-DD. Add Clear card accent color and Reset column age to the same button rule to clear staleness until it ages again.",13,muted));
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Action").setView(form).setNegativeButton("Cancel",null).setNeutralButton(position<0?null:"Remove",(d,w)->{rule.optJSONArray("actions").remove(position);render();}).setPositiveButton("Done",null).create();
-        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{String selected=AutomationEngine.ACTIONS[type.getSelectedItemPosition()];JSONObject a=new JSONObject().put("type",selected).put("value",AutomationEngine.ARCHIVE.equals(selected)?"":value.getText().toString().trim());JSONArray as=rule.getJSONArray("actions");if(position<0)as.put(a);else as.put(position,a);render();dialog.dismiss();}catch(JSONException e){value.setError(e.getMessage());}}));dialog.show();
+        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{String selected=AutomationEngine.ACTIONS[type.getSelectedItemPosition()];JSONObject a=new JSONObject().put("type",selected).put("value",actionNeedsValue(selected)?value.getText().toString().trim():"");JSONArray as=rule.getJSONArray("actions");if(position<0)as.put(a);else as.put(position,a);render();dialog.dismiss();}catch(JSONException e){value.setError(e.getMessage());}}));dialog.show();
     }
 }
