@@ -6,7 +6,9 @@ import java.util.*;
 /** Deterministic rule evaluation on a caller-owned draft. No Android or network dependency. */
 final class AutomationEngine {
     static final String SWIPE_LEFT="swipeLeft", SWIPE_RIGHT="swipeRight";
-    static final String[] TRIGGERS={"created","updated","moved","conditions","buttonTap","buttonDoubleTap","buttonLongPress",SWIPE_LEFT,SWIPE_RIGHT};
+    static final String LONG_SWIPE_LEFT="longSwipeLeft", LONG_SWIPE_RIGHT="longSwipeRight";
+    static final long QUICK_SWIPE_MS=1500;
+    static final String[] TRIGGERS={"created","updated","moved","conditions","buttonTap","buttonDoubleTap","buttonLongPress",SWIPE_LEFT,SWIPE_RIGHT,LONG_SWIPE_LEFT,LONG_SWIPE_RIGHT};
     static final String[] FIELDS={"column","previousColumn","ageHours","columnAgeHours","title","description","labels","priority","points","difficulty","overdue","tasksComplete","recurring"};
     static final String[] OPS={"eq","ne","contains","gte","lte"};
     static final String ARCHIVE = "archive";
@@ -23,6 +25,16 @@ final class AutomationEngine {
         }
     }
     private AutomationEngine(){}
+
+    static String swipeTrigger(float distance, long elapsedMs) {
+        if (elapsedMs > QUICK_SWIPE_MS) return distance < 0 ? LONG_SWIPE_LEFT : LONG_SWIPE_RIGHT;
+        return distance < 0 ? SWIPE_LEFT : SWIPE_RIGHT;
+    }
+
+    private static boolean isSwipeTrigger(String trigger) {
+        return SWIPE_LEFT.equals(trigger) || SWIPE_RIGHT.equals(trigger)
+                || LONG_SWIPE_LEFT.equals(trigger) || LONG_SWIPE_RIGHT.equals(trigger);
+    }
     static List<Item> items(JSONObject data)throws JSONException{
         List<Item> items=new ArrayList<>();JSONArray boards=data.optJSONArray("boards");if(boards==null)return items;
         for(int b=0;b<boards.length();b++){JSONObject board=boards.getJSONObject(b);for(WorkItemRelations.Entry e:WorkItemRelations.entries(board))items.add(new Item(board,e.column,e.card));}return items;
@@ -122,7 +134,7 @@ final class AutomationEngine {
             try{validate(rule);}catch(JSONException invalid){rule.put("error",invalid.getMessage());continue;}
             String trigger=rule.optString("trigger");
             boolean buttonRule=trigger.startsWith("button");
-            boolean swipeRule=SWIPE_LEFT.equals(trigger)||SWIPE_RIGHT.equals(trigger);
+            boolean swipeRule=isSwipeTrigger(trigger);
             if(swipeRule&&(swipe==null||!trigger.equals(swipe.trigger())))continue;
             if(buttonRule&&(button==null||!rule.optString("buttonId").equals(button.button)||!rule.optString("buttonSource","any").equals("any")&&!rule.optString("buttonSource").equals(button.source)))continue;
             rule.remove("error");JSONObject matches=state.optJSONObject(rid);if(matches==null){matches=new JSONObject();state.put(rid,matches);}

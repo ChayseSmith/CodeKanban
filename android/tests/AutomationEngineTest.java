@@ -63,7 +63,27 @@ public final class AutomationEngineTest {
         check(card(live).getString("id").equals("item")&&!live.getJSONArray("automations").getJSONObject(0).has("runCount"),"Missing destinations leave the work item in place");
     }
 
+    static void longSwipes()throws Exception {
+        check(AutomationEngine.SWIPE_LEFT.equals(AutomationEngine.swipeTrigger(-90,1500)), "1.5 seconds is a quick swipe");
+        check(AutomationEngine.SWIPE_RIGHT.equals(AutomationEngine.swipeTrigger(90,100)), "Quick swipe preserves direction");
+        check(AutomationEngine.LONG_SWIPE_LEFT.equals(AutomationEngine.swipeTrigger(-90,1501)), "Holding enters long swipe mode");
+        check(AutomationEngine.LONG_SWIPE_RIGHT.equals(AutomationEngine.swipeTrigger(90,2000)), "Long swipe preserves direction");
+        JSONObject data=fixture();
+        JSONArray rules=data.getJSONArray("automations");
+        rules.put(rule("swipeLeft",new JSONArray(),new JSONArray().put(action("label","quick"))).put("id","quick"));
+        rules.put(rule("longSwipeLeft",new JSONArray(),new JSONArray().put(action("label","hold"))).put("id","hold").put("name","Hold"));
+        rules.put(rule("longSwipeRight",new JSONArray(),new JSONArray().put(action("label","opposite"))).put("id","opposite"));
+        JSONObject baseline=BoardTemplate.copy(data);
+        check(AutomationEngine.swipeNames(data,baseline,AutomationEngine.items(data).get(0),"longSwipeLeft",NOW)
+                .equals(java.util.List.of("Hold")), "Long swipe preview only shows the matching duration and direction");
+        AutomationEngine.run(data,baseline,NOW,"device");
+        check(card(data).optString("labels").isEmpty(),"Ordinary saves cannot replay long swipes");
+        AutomationEngine.run(data,baseline,NOW,"device",null,new AutomationEngine.Swipe("board","item","longSwipeLeft"),id->true);
+        check("hold".equals(card(data).optString("labels")),"A long swipe cannot also run quick or opposite-direction rules");
+    }
+
     public static void main(String[] args)throws Exception{
+        longSwipes();
         swipeAutomations();
         JSONObject archiveLive = fixture();
         JSONArray archiveRules = archiveLive.getJSONArray("automations");

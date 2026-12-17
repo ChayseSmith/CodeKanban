@@ -5,7 +5,8 @@
     <!-- Use the date of the source changes. Include the build number once a build has been published. -->
     <string name="changelog_entries">
         <annotation changelog="date"><b>December 17, 2026</b></annotation>\n\n
-        <b>Latest change</b> · Fixed drag scrolling so a card stays in view when picked up. Auto-scroll only activates in the outer 15% of the app screen and speeds up toward either edge.\n\n
+        <b>Latest change</b> · Added left and right swipe-and-hold automation triggers. Release within 1.5 seconds for the regular swipe, or hold longer and release for the long swipe. The preview updates as you hold.\n\n
+        <b>Build 1000060</b> · Fixed drag scrolling so a card stays in view when picked up. Auto-scroll only activates in the outer 15% of the app screen and speeds up toward either edge.\n\n
         <b>Build 1000059</b> · All Work now groups matching columns across boards, with collapsible columns and board groups. Long-press and drag a card to another column on its own board.\n\n
         <b>Build 1000058</b> · Changelog dates use the theme accent color so date groups are easier to scan.\n\n
         <b>Build 1000057</b> · Rebuilt the in-app changelog from the complete published Android build history.\n\n

@@ -12,7 +12,7 @@ import java.util.function.Consumer;
 
 /** Native rule builder: repeatable conditions and actions, without requiring JSON editing. */
 final class AutomationEditor {
-    private static final String[] TRIGGER_LABELS={"Work item created","Work item updated","Work item moved to a column","Conditions become true (including age)","Button tapped","Button double-tapped","Button long-pressed","Work item swiped left","Work item swiped right"};
+    private static final String[] TRIGGER_LABELS={"Work item created","Work item updated","Work item moved to a column","Conditions become true (including age)","Button tapped","Button double-tapped","Button long-pressed","Work item swiped left","Work item swiped right","Long swipe left (swipe and hold)","Long swipe right (swipe and hold)"};
     private static final String[] FIELD_LABELS={"Column name","Previous column name","Item age (hours)","Column age (hours)","Title","Description","Labels","Priority","Story points","Difficulty","Due date overdue (true/false)","All tasks complete (true/false)","Recurring configured (true/false)"};
     private static final String[] OP_LABELS={"Equals","Does not equal","Contains","At least","At most"};
     private static final String[] ACTION_LABELS={"Set card accent color","Clear card accent color","Complete all tasks","Reopen all tasks","Add reminder after minutes","Add label","Set priority","Set story points","Set difficulty","Reset column age to zero","Set column age (hours)","Reset item age to zero","Set item age (hours)","Set title","Set description","Set due date (YYYY-MM-DD)","Clear due date","Move to column","Move to archive"};

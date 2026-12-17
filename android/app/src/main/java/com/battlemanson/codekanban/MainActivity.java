@@ -488,7 +488,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         private String previewTrigger;
         private final boolean allowDrag;
         private View source,highlight; private TextView ghost;
-        private boolean held,moved,cancelled,scrollScheduled,swiping,swipeReady; private float downX,downY,x,y; private long pickedUpAt;
+        private boolean held,moved,cancelled,scrollScheduled,swiping,swipeReady; private float downX,downY,x,y; private long pickedUpAt, touchStartedAt;
         private final Rect scrollBounds = new Rect();
         private final int[] screenOrigin = new int[2];
         private ScrollView dragScroll;
@@ -498,6 +498,11 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         private long lastScrollFrame;
         private float scrollRemainder;
         private final Runnable pickup=this::pickUpCard;
+        private final Runnable longSwipePreview = () -> {
+            if (swiping && source != null && source.isAttachedToWindow()) {
+                updateSwipe(source,x-downX,android.os.SystemClock.uptimeMillis()-touchStartedAt);
+            }
+        };
         private void pickUpCard(){
             if(cancelled||source==null||!source.isAttachedToWindow())return;
             if(!allowDrag||!preferenceWritable(board.optString("id"))){cancelled=source.performLongClick();return;}
@@ -542,7 +547,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         @Override public boolean onTouch(View view,android.view.MotionEvent event){
             switch(event.getActionMasked()){
                 case android.view.MotionEvent.ACTION_DOWN:
-                    source=view;held=false;moved=false;cancelled=false;swiping=false;swipeReady=false;previewTrigger=null;downX=x=event.getRawX();downY=y=event.getRawY();
+                    source=view;held=false;moved=false;cancelled=false;swiping=false;swipeReady=false;previewTrigger=null;touchStartedAt=event.getEventTime();downX=x=event.getRawX();downY=y=event.getRawY();
                     view.postDelayed(pickup,ViewConfiguration.getLongPressTimeout());return true;
                 case android.view.MotionEvent.ACTION_MOVE:
                     if(cancelled)return true;
@@ -555,10 +560,13 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                         else if(Math.abs(dx)>Math.abs(dy)*1.5f&&Math.abs(dx)>slop&&(sharing==null||sharing.writable(board.optString("id")))){
                             swiping=true;
                             view.getParent().requestDisallowInterceptTouchEvent(true);
+                            long wait = touchStartedAt + AutomationEngine.QUICK_SWIPE_MS + 1
+                                    - android.os.SystemClock.uptimeMillis();
+                            if (wait > 0) view.postDelayed(longSwipePreview,wait);
                         }
                     }
                     if(swiping){
-                        updateSwipe(view,dx);
+                        updateSwipe(view,dx,android.os.SystemClock.uptimeMillis()-touchStartedAt);
                         return true;
                     }
                     if(held&&moved){positionGhost();updateTarget();scheduleDragScroll();}
@@ -569,8 +577,9 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                     if(swiping){
                         float distance=x-downX;
                         boolean committed=Math.abs(distance)>=swipeThreshold(view);
+                        String trigger=AutomationEngine.swipeTrigger(distance,event.getEventTime()-touchStartedAt);
                         cleanup();
-                        if(committed)runSwipe(board,card,distance<0?AutomationEngine.SWIPE_LEFT:AutomationEngine.SWIPE_RIGHT);
+                        if(committed)runSwipe(board,card,trigger);
                         return true;
                     }
                     if(held&&moved)finishDrag(view);
@@ -586,12 +595,13 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         private float swipeThreshold(View view){
             return Math.min(dp(88),view.getWidth()*.35f);
         }
-        private void updateSwipe(View view,float distance){
+        private void updateSwipe(View view,float distance,long elapsedMs){
             float limit=Math.min(dp(116),view.getWidth()*.45f);
             view.setTranslationX(Math.max(-limit,Math.min(limit,distance)));
             boolean left=distance<0;
-            String trigger=left?AutomationEngine.SWIPE_LEFT:AutomationEngine.SWIPE_RIGHT;
-            if(!trigger.equals(previewTrigger)){
+            String trigger=AutomationEngine.swipeTrigger(distance,elapsedMs);
+            boolean triggerChanged=!trigger.equals(previewTrigger);
+            if(triggerChanged){
                 previewTrigger=trigger;
                 FrameLayout.LayoutParams preview=new FrameLayout.LayoutParams(Math.round(limit),-2,
                         Gravity.CENTER_VERTICAL|(left?Gravity.RIGHT:Gravity.LEFT));
@@ -611,7 +621,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             }
             boolean ready=Math.abs(distance)>=swipeThreshold(view);
             swipeIndicator.setAlpha(ready?1f:.55f);
-            if(ready&&!swipeReady)view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            if(ready&&(!swipeReady||triggerChanged))view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             swipeReady=ready;
         }
         private void createGhost(){
@@ -693,7 +703,8 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             if (highlight != null) source.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         }
         private void cleanup(){
-            if(source!=null){source.removeCallbacks(pickup);source.setAlpha(1f);source.setTranslationX(0f);if(source.getParent()!=null)source.getParent().requestDisallowInterceptTouchEvent(false);}
+            swiping=false;
+            if(source!=null){source.removeCallbacks(pickup);source.removeCallbacks(longSwipePreview);source.setAlpha(1f);source.setTranslationX(0f);if(source.getParent()!=null)source.getParent().requestDisallowInterceptTouchEvent(false);}
             swipeIndicator.setVisibility(View.INVISIBLE);
             if (dragScroll != null) {
                 dragScroll.removeCallbacks(scrollTick);
