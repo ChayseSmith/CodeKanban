@@ -4,7 +4,9 @@
     <string name="changelog_title">Changelog · Build %1$d</string>
     <!-- Use the date of the source changes. Include the build number once a build has been published. -->
     <string name="changelog_entries">
-        <b>December 17, 2026</b>\n\n
+        <annotation changelog="date"><b>December 17, 2026</b></annotation>\n\n
+        <b>Latest change</b> · Changelog dates use the theme accent color so date groups are easier to scan.\n\n
+        <b>Build 1000057</b> · Rebuilt the in-app changelog from the complete published Android build history.\n\n
         <b>Build 1000056</b> · Added a Beta build indicator in Updates. It shows queued, running, successful, failed, or canceled runs, remembers the last result offline, and polls only while an active run is visible.\n\n
         <b>Build 1000055</b> · Added recurring schedules in minutes, hours, days, weeks, months, or years, with weekday and month-date selection. Completed recurring items and active descendants return to the first column with checklists reopened. The recurring item counts its resets, and automation rules can check whether a schedule is configured. Scheduled Android items also sync to VS Code without triggering legacy successor creation.\n\n
         <b>Build 1000054</b> · Gave the widget and its rows 3 dp corners. Column headers use the same left-edge accent color as the board.\n\n
@@ -13,17 +15,17 @@
         <b>Build 1000051</b> · Moved New work item to the column header and added it to widget column headers. The button remains available in collapsed columns where you have write access.\n\n
         <b>Build 1000050</b> · Swipe previews now show the matching automation names in run order and stay blank when no rule matches.\n\n
         <b>Build 1000049</b> · Added Collapse All to the widget. It collapses the columns shown by that widget without changing other widgets.\n\n
-        <b>December 16, 2026</b>\n\n
+        <annotation changelog="date"><b>December 16, 2026</b></annotation>\n\n
         <b>Build 1000048</b> · Added a resizable Android home-screen widget for an entire board or one column. Tap a column to collapse it or a work item to open its editor. Saved changes refresh the widget.\n\n
         <b>Build 1000047</b> · Added an offline changelog under Settings → Updates with the installed build number.\n\n
         <b>Build 1000046</b> · Added board archives with story details and archive and restore history. Restore to the original column or choose another if it is gone. Synced boards carry archived items between Android and VS Code.\n\n
         <b>Build 1000045</b> · Added left- and right-swipe automation triggers, a Move to column action, and visual and haptic swipe feedback on boards and All Work. Fixed swipe callback initialization while preserving long-press dragging.\n\n
         <b>Build 1000043</b> · Added one-click VS Code extension updates from GitHub beta releases. The companion extension switched to the Chayse Smith publisher and its own update feed.\n\n
-        <b>November 29, 2026</b>\n\n
+        <annotation changelog="date"><b>November 29, 2026</b></annotation>\n\n
         <b>Build 1000041</b> · Fixed VS Code cloud board access when URI account casing differs from the signed-in account. Read and write checks still require the matching account.\n\n
         <b>Build 1000040</b> · Named published VS Code installers with their extension version so each release artifact can be identified.\n\n
         <b>Build 1000039</b> · Added Firebase cloud sync to the VS Code companion, including nested workspace migration, shared boards, offline changes, and per-record sync. Android releases now ship the companion installer, and CI checks Firestore rules and cloud integration before publishing.\n\n
-        <b>November 28, 2026</b>\n\n
+        <annotation changelog="date"><b>November 28, 2026</b></annotation>\n\n
         <b>Build 1000038</b> · Added pairwise preference ranking for a board or column, with undo, pause and resume, review before applying, and scoped clearing. In-progress comparisons survive app restarts.\n\n
         <b>Build 1000037</b> · Added search, field filters, and sorting to boards and All Work. Filters support text, numeric, date, empty-value, and overdue comparisons. Sorting changes the view without rearranging saved cards.\n\n
         <b>Build 1000036</b> · Added Transpose to reverse a parent-child link while retaining the rest of the hierarchy. The same build normalized line endings in the relationship source.\n\n
@@ -38,7 +40,7 @@
         <b>Build 1000027</b> · Added tested Firestore rules deployment to the GitHub release workflow, with optional keyless Google authentication and preflight configuration checks.\n\n
         <b>Build 1000026</b> · Added email-based board collaboration invitations and inherited Read and Write access for nested boards. Board controls and automations respect those permissions.\n\n
         <b>Build 1000025</b> · Added private account sync with sign-up, sign-in, password reset, initial upload or download, a recoverable local snapshot, and offline changes that retry on reconnect. Sync covers boards, columns, work items, reminders and custom buttons.\n\n
-        <b>November 27, 2026</b>\n\n
+        <annotation changelog="date"><b>November 27, 2026</b></annotation>\n\n
         <b>Build 1000024</b> · Placed custom automation buttons side by side and wrapped them onto new rows on narrow screens.\n\n
         <b>Build 1000023</b> · Added automation actions to reset or set item and column age, edit title and description, set or clear due dates, and re-arm age conditions after a reset.\n\n
         <b>Build 1000022</b> · Added configurable buttons on boards, columns and work items. Tap, double-tap and long-press can trigger scoped automation rules.\n\n
@@ -55,7 +57,7 @@
         <b>Build 1000011</b> · Rebuilt the same source as build 1000010.\n\n
         <b>Build 1000010</b> · Passed the build channel into the APK so fresh installs could default to their packaged channel at the time. Manual update checks began reporting the installed build and latest build for that channel.\n\n
         <b>Build 1000009</b> · Introduced separate Stable and Beta update feeds, a saved channel selector, and channel-aware GitHub publishing.\n\n
-        <b>November 26, 2026</b>\n\n
+        <annotation changelog="date"><b>November 26, 2026</b></annotation>\n\n
         <b>Build 1000008</b> · Added a searchable icon library and color picker for board icons. Selected icons appear on board tiles and board headers.\n\n
         <b>Build 1000005</b> · Added an adaptive Android launcher icon. Improved update checks when returning to the app, shared update results with the current screen, and resumed an installation after Android grants permission.\n\n
         <b>Build 1000003</b> · Published the same app source as build 1000002 from the feature branch.\n\n

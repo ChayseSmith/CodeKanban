@@ -772,9 +772,16 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         if(developerAccess!=null&&developerAccess.isDeveloper()){TextView toggle=action((developerExpanded?"▾":"▸")+"  Developer settings",()->{developerExpanded=!developerExpanded;show();});toggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);content.addView(toggle);if(developerExpanded){if(!ViewAs.active())button("View as user",this::viewAsUser);button("Invite developers",this::inviteDeveloper);button("Your pending developer invitations",this::pendingDeveloperInvitations);empty("Additional developer configuration will appear here in future updates. Developer access can only be removed through Firestore administration.");}}
     }
     private void showChangelog() {
+        android.text.SpannableString entries = new android.text.SpannableString(getText(R.string.changelog_entries));
+        for (android.text.Annotation heading : entries.getSpans(0, entries.length(), android.text.Annotation.class)) {
+            if ("changelog".equals(heading.getKey()) && "date".equals(heading.getValue())) {
+                entries.setSpan(new android.text.style.ForegroundColorSpan(ACCENT),
+                        entries.getSpanStart(heading), entries.getSpanEnd(heading), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.changelog_title, BuildConfig.VERSION_CODE))
-                .setMessage(R.string.changelog_entries)
+                .setMessage(entries)
                 .setPositiveButton(android.R.string.ok, null)
                 .show();
     }
