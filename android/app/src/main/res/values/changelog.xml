@@ -5,7 +5,8 @@
     <!-- Use the date of the source changes. Include the build number once a build has been published. -->
     <string name="changelog_entries">
         <annotation changelog="date"><b>December 17, 2026</b></annotation>\n\n
-        <b>Latest change</b> · Added a Tags tab after All Work. Create color-coded tags with descriptions, assign them to boards, columns, and work items, and open tagged resources from the tag details. Automations can add, remove, and check for tags at all three levels.\n\n
+        <b>Latest change</b> · Update prompts now show what changed since your installed version, including changes from skipped builds.\n\n
+        <b>Build 1000067</b> · Added a Tags tab after All Work. Create color-coded tags with descriptions, assign them to boards, columns, and work items, and open tagged resources from the tag details. Automations can add, remove, and check for tags at all three levels.\n\n
         <b>Build 1000066</b> · Developer settings now has a Firestore usage panel with read and write quota meters for usage snapshots and a shortcut to the Firebase usage dashboard.\n\n
         <b>Build 1000065</b> · The beta release check retries a failed Firestore integration test once and identifies the sync step that timed out.\n\n
         <b>Build 1000064 (unpublished)</b> · Added Move to next column and Move to previous column automation actions. They follow board order and stop at the first or last column.\n\n

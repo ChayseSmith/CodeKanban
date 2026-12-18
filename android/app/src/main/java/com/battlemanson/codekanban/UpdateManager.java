@@ -70,7 +70,10 @@ final class UpdateManager {
                 if(!requestedUrl.equals(new UpdateManager(target).channelUrl())||DOWNLOADING.get())return;
                 AlertDialog showing=updateDialog.get();if(showing!=null&&showing.isShowing())return;
                 if(!report&&requestedUrl.equals(promptedSource)&&version==promptedVersion)return;
-                AlertDialog dialog=new AlertDialog.Builder(target).setTitle("Update available").setMessage("Version "+name+" is available. Download it?").setNegativeButton("Later",null).setPositiveButton("Download",(d,w)->new UpdateManager(target).download(version,url,sha)).create();
+                List<String> changes=manifest.changesSince(target.getText(R.string.changelog_entries));
+                String message="Version "+name+" is available.";
+                if(!changes.isEmpty())message+="\n\nWhat's new\n\n"+String.join("\n\n",changes);
+                AlertDialog dialog=new AlertDialog.Builder(target).setTitle("Update available").setMessage(message).setNegativeButton("Later",null).setPositiveButton("Download",(d,w)->new UpdateManager(target).download(version,url,sha)).create();
                 promptedSource=requestedUrl;promptedVersion=version;updateDialog=new WeakReference<>(dialog);dialog.show();
             });
             else if(report)checkUi(target->new UpdateManager(target).message("You're up to date","Installed build: "+installed+". Latest "+selectedChannel()+" build: "+version+". A higher version code is required to update."));

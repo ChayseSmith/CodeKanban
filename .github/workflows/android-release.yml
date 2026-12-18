@@ -73,7 +73,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import hashlib, json, os
+          import hashlib, json, os, re
+          import xml.etree.ElementTree as ET
           from pathlib import Path
           version = int(os.environ['VERSION_CODE'])
           repo = os.environ['GITHUB_REPOSITORY']
@@ -85,6 +86,19 @@ jobs:
               'apkUrl': f'https://github.com/{repo}/releases/download/android-{version}/code-kanban.apk',
               'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
           }
+          # Use the same changelog as the APK. Keep newest entries first and fit the app's 64 KiB manifest limit.
+          changelog = ET.parse('android/app/src/main/res/values/changelog.xml').find("./string[@name='changelog_entries']")
+          manifest['changes'] = []
+          for entry in changelog.findall('b'):
+              if not re.fullmatch(r'Latest change|Build \d+(?: \(unpublished\))?', entry.text or ''):
+                  continue
+              body = (entry.tail or '').split(r'\n\n', 1)[0].strip().removeprefix('·').strip()
+              note = '\n'.join(' '.join(line.split()) for line in body.split(r'\n')).strip()
+              if note:
+                  manifest['changes'].append(note)
+              if len((json.dumps(manifest, indent=2) + '\n').encode('utf-8')) > 65536:
+                  manifest['changes'].pop()
+                  break
           Path('release-output/update.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
           PY
       - name: Set up Node for Firestore rules tests
