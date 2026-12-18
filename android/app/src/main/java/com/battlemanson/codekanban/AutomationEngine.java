@@ -108,11 +108,20 @@ final class AutomationEngine {
             if(!i.card.has("columnEnteredAt")){i.card.put("columnEnteredAt",now);changed=true;}
         }return changed;
     }
+    record SwipePreview(String name, String color) {}
+
     static List<String> swipeNames(JSONObject data, JSONObject baseline, Item item, String trigger, long now)
             throws JSONException {
         List<String> names = new ArrayList<>();
+        for (SwipePreview preview : swipePreviews(data, baseline, item, trigger, now)) names.add(preview.name());
+        return names;
+    }
+
+    static List<SwipePreview> swipePreviews(JSONObject data, JSONObject baseline, Item item, String trigger, long now)
+            throws JSONException {
+        List<SwipePreview> previews = new ArrayList<>();
         JSONArray rules = data.optJSONArray("automations");
-        if (rules == null) return names;
+        if (rules == null) return previews;
         Item before = previous(item, items(baseline), items(data));
         for (int i = 0; i < rules.length(); i++) {
             JSONObject rule = rules.optJSONObject(i);
@@ -121,16 +130,52 @@ final class AutomationEngine {
             try {
                 validate(rule);
                 if (!matches(rule, item, before, now)) continue;
-                names.add(rule.getString("name"));
+                previews.add(new SwipePreview(rule.getString("name"), ruleColor(rule)));
                 JSONArray actions = rule.getJSONArray("actions");
                 for (int j = 0; j < actions.length(); j++) {
-                    if (ARCHIVE.equals(actions.getJSONObject(j).getString("type"))) return names;
+                    if (ARCHIVE.equals(actions.getJSONObject(j).getString("type"))) return previews;
                 }
             } catch (JSONException invalid) {
                 // Invalid rules are skipped during execution too.
             }
         }
-        return names;
+        return previews;
+    }
+
+    static String ruleColor(JSONObject rule) {
+        String color = rule.optString("color");
+        return color.matches("#[0-9a-fA-F]{6}") ? color : "";
+    }
+
+    static String buttonColor(JSONArray rules, String boardId, String source, String buttonId) {
+        if (rules == null) return "";
+        for (int i = 0; i < rules.length(); i++) {
+            JSONObject rule = rules.optJSONObject(i);
+            if (rule == null || !rule.optBoolean("enabled", true) || !rule.optString("trigger").startsWith("button")) continue;
+            String scope = rule.optString("boardId");
+            if ((!scope.isEmpty() && !scope.equals(boardId)) || !matchesButton(rule, source, buttonId)) continue;
+            try {
+                validate(rule);
+                return ruleColor(rule);
+            } catch (JSONException invalid) {
+                // Invalid rules are skipped during execution too.
+            }
+        }
+        return "";
+    }
+
+    private static boolean matchesButton(JSONObject rule, String source, String buttonId) {
+        String ruleSource = rule.optString("buttonSource", "any");
+        return rule.optString("buttonId").equals(buttonId) && (ruleSource.equals("any") || ruleSource.equals(source));
+    }
+
+    static boolean reorder(JSONArray rules, int from, int to) throws JSONException {
+        if (from < 0 || to < 0 || from >= rules.length() || to >= rules.length() || from == to) return false;
+        Object moved = rules.get(from);
+        int step = from < to ? 1 : -1;
+        for (int i = from; i != to; i += step) rules.put(i, rules.get(i + step));
+        rules.put(to, moved);
+        return true;
     }
 
     private static boolean inScope(JSONObject rule, Item item) {
@@ -170,7 +215,7 @@ final class AutomationEngine {
             boolean buttonRule=trigger.startsWith("button");
             boolean swipeRule=isSwipeTrigger(trigger);
             if(swipeRule&&(swipe==null||!trigger.equals(swipe.trigger())))continue;
-            if(buttonRule&&(button==null||!rule.optString("buttonId").equals(button.button)||!rule.optString("buttonSource","any").equals("any")&&!rule.optString("buttonSource").equals(button.source)))continue;
+            if(buttonRule&&(button==null||!matchesButton(rule,button.source,button.button)))continue;
             rule.remove("error");JSONObject matches=state.optJSONObject(rid);if(matches==null){matches=new JSONObject();state.put(rid,matches);}
             Set<String> live=new HashSet<>();
             for(int i=0;i<events.size();i++){Item event=events.get(i),target=current.get(i),before=previous(event,old,events);String key=event.key();if(archived.contains(key))continue;live.add(key);if(!canWrite.test(event.board.optString("id")))continue;

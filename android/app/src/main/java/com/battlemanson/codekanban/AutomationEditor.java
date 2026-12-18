@@ -19,7 +19,7 @@ final class AutomationEditor {
     private static final String[] PREFERENCE_OP_LABELS={"Equals","Does not equal","At least","At most","Has a value","Has no value"};
     private static final String[] ACTION_LABELS={"Set card accent color","Clear card accent color","Complete all tasks","Reopen all tasks","Add reminder after minutes","Add label","Set priority","Set story points","Set difficulty","Reset column age to zero","Set column age (hours)","Reset item age to zero","Set item age (hours)","Set title","Set description","Set due date (YYYY-MM-DD)","Clear due date","Move to column","Move to archive","Move to next column","Move to previous column","Add tag to work item","Revoke tag from work item","Add tag to column","Revoke tag from column","Add tag to board","Revoke tag from board"};
     private final Activity activity;private final JSONObject data,rule;private final int ink,muted;private final Consumer<JSONObject> saved;
-    private LinearLayout conditions,actions;private EditText name,buttonId;private Spinner scope,trigger,match,buttonSource;private CheckBox enabled;
+    private LinearLayout conditions,actions;private EditText name,buttonId,color;private Spinner scope,trigger,match,buttonSource;private CheckBox enabled;
     private final ArrayList<String> boardIds=new ArrayList<>();
     private final Map<String,ResourceTags.Tag> tags;
     private AutomationEditor(Activity activity,JSONObject data,JSONObject rule,int ink,int muted,Consumer<JSONObject> saved){this.activity=activity;this.data=data;this.rule=rule;this.ink=ink;this.muted=muted;this.saved=saved;this.tags=ResourceTags.catalog(data);}
@@ -44,6 +44,19 @@ final class AutomationEditor {
     private void open()throws JSONException{
         LinearLayout form=vertical();form.setPadding(dp(20),dp(12),dp(20),dp(16));ScrollView scroll=new ScrollView(activity);scroll.addView(form);
         name=input(form,rule.optString("name"),"Automation name");enabled=new CheckBox(activity);enabled.setText("Enabled");enabled.setTextColor(ink);enabled.setChecked(rule.optBoolean("enabled",true));form.addView(enabled);
+        label(form,"Color");
+        color=input(form,AutomationEngine.ruleColor(rule),"Default or #RRGGBB");
+        ButtonFlowLayout swatches=new ButtonFlowLayout(activity);
+        for(String hex:new String[]{"#6366F1","#0D9488","#D97706","#E11D48","#2563EB","#9333EA"}){
+            Button swatch=new Button(activity);
+            swatch.setText("●");
+            swatch.setTextColor(Color.parseColor(hex));
+            swatch.setContentDescription("Use color "+hex);
+            swatch.setOnClickListener(v->color.setText(hex));
+            swatches.addView(swatch);
+        }
+        form.addView(swatches,new LinearLayout.LayoutParams(-1,-2));
+        button(form,"Use default color",()->color.setText(""));
         label(form,"Apply to");ArrayList<String> boards=new ArrayList<>();boards.add("All boards");boardIds.add("");JSONArray list=data.optJSONArray("boards");if(list!=null)for(int i=0;i<list.length();i++){JSONObject board=list.getJSONObject(i);boards.add(boardPath(board));boardIds.add(board.optString("id"));}
         String selectedScope=rule.optString("boardId");if(!boardIds.contains(selectedScope)){boards.add("Unavailable board (choose another)");boardIds.add(selectedScope);}
         scope=spinner(form,boards.toArray(new String[0]),boardIds.indexOf(selectedScope));
@@ -61,6 +74,9 @@ final class AutomationEditor {
         form.addView(text("Column names match exactly, ignoring letter case. Board scope applies to that board only. Colors add an accent border. Automated reminders use normal notifications on the device running the automation; configure full-screen alarms in the work item afterwards.",13,muted));
         render();AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Automation").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
         dialog.setOnShowListener(d->{dialog.getWindow().setLayout(activity.getResources().getDisplayMetrics().widthPixels-dp(24),activity.getResources().getDisplayMetrics().heightPixels-dp(72));dialog.getButton(-1).setOnClickListener(v->{try{
+            String hex=color.getText().toString().trim();
+            if(!hex.isEmpty()&&!hex.matches("#[0-9a-fA-F]{6}")){color.setError("Enter a hex color such as #6366F1.");return;}
+            if(hex.isEmpty())rule.remove("color");else rule.put("color",hex);
             rule.put("name",name.getText().toString().trim()).put("enabled",enabled.isChecked()).put("boardId",boardIds.get(scope.getSelectedItemPosition())).put("trigger",AutomationEngine.TRIGGERS[trigger.getSelectedItemPosition()]).put("match",match.getSelectedItemPosition()==1?"any":"all");if(rule.optString("trigger").startsWith("button"))rule.put("buttonId",buttonId.getText().toString().trim()).put("buttonSource",BoardButtons.SOURCES[buttonSource.getSelectedItemPosition()]);AutomationEngine.validate(rule);saved.accept(rule);dialog.dismiss();
         }catch(Exception e){new AlertDialog.Builder(activity).setTitle("Check automation").setMessage(e.getMessage()).setPositiveButton("OK",null).show();}});});dialog.show();
     }

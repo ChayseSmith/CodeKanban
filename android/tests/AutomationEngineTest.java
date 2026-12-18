@@ -185,7 +185,38 @@ public final class AutomationEngineTest {
         check(AutomationEngine.run(draft,live,NOW,"test",null,swipe,id->true),"cleared rank is treated as unset");
     }
 
+    static void reorderAndColors() throws Exception {
+        JSONObject live=fixture();
+        JSONArray rules=live.getJSONArray("automations");
+        JSONObject first=rule("buttonTap",new JSONArray(),new JSONArray().put(action("label","first")))
+                .put("id","first").put("name","First").put("buttonId","review")
+                .put("buttonSource","column").put("color","#123456");
+        JSONObject second=BoardTemplate.copy(first).put("id","second").put("name","Second")
+                .put("buttonSource","any").put("color","#ABCDEF");
+        JSONObject third=BoardTemplate.copy(second).put("id","third").put("boardId","other").put("color","#777777");
+        rules.put(third).put(first).put(second);
+        check(AutomationEngine.buttonColor(rules,"board","column","review").equals("#123456"),
+                "topmost matching enabled rule sets button color");
+        check(AutomationEngine.buttonColor(rules,"board","item","review").equals("#ABCDEF"),
+                "button location must match");
+        check(AutomationEngine.reorder(rules,2,0)&&rules.getJSONObject(1)==third&&rules.getJSONObject(2)==first,
+                "moving upward shifts intervening rules without swapping");
+        check(AutomationEngine.buttonColor(rules,"board","column","review").equals("#ABCDEF"),
+                "reordering updates button precedence");
+        second.put("enabled",false);
+        check(AutomationEngine.buttonColor(rules,"board","column","review").equals("#123456"),
+                "disabled rules are skipped");
+        check(AutomationEngine.reorder(rules,0,2)&&rules.getJSONObject(0)==third&&rules.getJSONObject(1)==first,
+                "moving to bottom preserves the remaining order");
+        first.put("trigger","swipeLeft");
+        java.util.List<AutomationEngine.SwipePreview> previews=AutomationEngine.swipePreviews(live,live,
+                AutomationEngine.items(live).get(0),"swipeLeft",NOW);
+        check(previews.equals(java.util.Collections.singletonList(new AutomationEngine.SwipePreview("First","#123456"))),
+                "matching swipe preview returns the rule name and color");
+    }
+
     public static void main(String[] args)throws Exception{
+        reorderAndColors();
         formulaConditions();
         tagAutomations();
         longSwipes();

@@ -1,6 +1,7 @@
 package com.battlemanson.codekanban;
 
 import android.app.*;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.net.Uri;
@@ -674,17 +675,24 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                         Gravity.CENTER_VERTICAL|(left?Gravity.RIGHT:Gravity.LEFT));
                 swipeIndicator.setLayoutParams(preview);
                 swipeIndicator.setGravity(left?Gravity.RIGHT:Gravity.LEFT);
-                String label="";
+                android.text.SpannableStringBuilder label=new android.text.SpannableStringBuilder();
                 try{
-                    List<String> names=AutomationEngine.swipeNames(data,
+                    List<AutomationEngine.SwipePreview> previews=AutomationEngine.swipePreviews(data,
                             automationBaseline==null?data:automationBaseline,
                             new AutomationEngine.Item(board,from,card),trigger,System.currentTimeMillis());
-                    label=android.text.TextUtils.join(", ",names);
+                    for(AutomationEngine.SwipePreview entry:previews){
+                        if(label.length()>0)label.append(", ");
+                        int start=label.length();
+                        label.append(entry.name());
+                        if(label.length()>start&&!entry.color().isEmpty())label.setSpan(
+                                new android.text.style.ForegroundColorSpan(parseColor(entry.color())),
+                                start,label.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    }
                 }catch(JSONException error){
                     android.util.Log.w("CodeKanbanAutomation","Could not preview swipe automations",error);
                 }
                 swipeIndicator.setText(label);
-                swipeIndicator.setVisibility(label.isEmpty()?View.INVISIBLE:View.VISIBLE);
+                swipeIndicator.setVisibility(label.length()==0?View.INVISIBLE:View.VISIBLE);
             }
             boolean ready=Math.abs(distance)>=swipeThreshold(view);
             swipeIndicator.setAlpha(ready?1f:.55f);
@@ -1356,7 +1364,10 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private void renderCustomButtons(LinearLayout parent,JSONObject board,String source,JSONObject owner){
         JSONArray buttons=owner.optJSONArray("buttons");String bid=board.optString("id"),ownerId=owner.optString("id");
         boolean editBoard=source.equals("board")&&(sharing==null||sharing.owner(bid));ButtonFlowLayout flow=new ButtonFlowLayout(this);if(editBoard||buttons!=null&&buttons.length()>0)parent.addView(flow,new LinearLayout.LayoutParams(-1,-2));
-        if(buttons!=null)for(int i=0;i<buttons.length();i++){JSONObject config=buttons.optJSONObject(i);if(config==null)continue;String id=config.optString("id");TextView button=text(config.optString("label"),14,ACCENT,true);pad(button,12);button.setGravity(Gravity.CENTER);button.setBackground(shape(SURFACE,ACCENT));button.setMinimumHeight(dp(48));button.setMinimumWidth(dp(112));button.setFocusable(true);
+        if(buttons!=null)for(int i=0;i<buttons.length();i++){JSONObject config=buttons.optJSONObject(i);if(config==null)continue;String id=config.optString("id");
+            String color=AutomationEngine.buttonColor(data.optJSONArray("automations"),bid,source,id);
+            int tint=color.isEmpty()?ACCENT:parseColor(color);
+            TextView button=text(config.optString("label"),14,tint,true);pad(button,12);button.setGravity(Gravity.CENTER);button.setBackground(shape(SURFACE,tint));button.setMinimumHeight(dp(48));button.setMinimumWidth(dp(112));button.setFocusable(true);
             button.setContentDescription(config.optString("label")+". Button ID "+id+". Tap, double tap or long press to run configured automations.");
             button.setOnClickListener(v->pressCustomButton(new BoardButtons.Event(bid,source,ownerId,id,"tap")));
             button.setOnLongClickListener(v->{v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);pressCustomButton(new BoardButtons.Event(bid,source,ownerId,id,"longPress"));return true;});
@@ -1411,30 +1422,131 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         }catch(JSONException e){data=previous;error("Could not save button",e.getMessage());return false;}
     }
     private void automationsView(){
-        empty("Choose a trigger, optional conditions, and one or more actions. Rules run top to bottom; the last color action that runs wins. Age rules run while the app is visible and when it opens, not continuously in the background.");
+        empty("Rules run top to bottom. The first enabled rule for a button sets its display color. Drag the handle or use the menu to change the order.");
         button("+ Create automation",()->AutomationEditor.show(this,data,null,INK,MUTED,this::saveAutomation));
         button("Check conditions now",()->{evaluateAutomations();Toast.makeText(this,"Conditions checked. Event rules run when their configured trigger occurs.",Toast.LENGTH_LONG).show();});
         JSONArray rules=array(data,"automations");if(rules.length()==0)empty("No automations yet. Try: swipe left to move to Done, when moved to Done → complete all tasks; or age at least 168 hours → red card accent.");
         for(int i=0;i<rules.length();i++){JSONObject rule=at(rules,i);if(rule==null)continue;LinearLayout row=tile();LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);row.addView(heading);
-            TextView title=text(rule.optString("name"),17,INK,true);heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));Switch enabled=new Switch(this);enabled.setContentDescription("Enable "+rule.optString("name"));enabled.setChecked(rule.optBoolean("enabled",true));heading.addView(enabled);
+            String id=rule.optString("id"), color=AutomationEngine.ruleColor(rule);
+            TextView handle=text("⠿",20,MUTED,true);
+            handle.setGravity(Gravity.CENTER);
+            handle.setContentDescription("Hold and drag to reorder "+rule.optString("name"));
+            heading.addView(handle,new LinearLayout.LayoutParams(dp(48),dp(48)));
+            handle.setOnLongClickListener(v->v.startDragAndDrop(
+                    ClipData.newPlainText("Automation",""),new View.DragShadowBuilder(row),new AutomationDrag(id,boardScroll),0));
+            TextView title=text(rule.optString("name"),17,color.isEmpty()?INK:parseColor(color),true);
+            heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));Switch enabled=new Switch(this);enabled.setContentDescription("Enable "+rule.optString("name"));enabled.setChecked(rule.optBoolean("enabled",true));heading.addView(enabled);
+            TextView menu=action("⋮",()->automationMenu(rule));
+            menu.setContentDescription("Options for "+rule.optString("name"));
+            heading.addView(menu);
             enabled.setOnCheckedChangeListener((v,on)->{put(rule,"enabled",on);if(!save())put(rule,"enabled",!on);show();});
             String scope=rule.optString("boardId");JSONObject board=find(array(data,"boards"),scope);row.addView(text((scope.isEmpty()?"All boards":board==null?"Unavailable board":path(board))+" · "+AutomationEditor.triggerLabel(rule.optString("trigger"))+(rule.optString("trigger").startsWith("button")?" ["+rule.optString("buttonId")+"]":"")+" · "+array(rule,"conditions").length()+" conditions · "+array(rule,"actions").length()+" actions",13,MUTED,false));
             if(rule.has("lastRunAt"))row.addView(text("Last run: "+localDateTime(rule.optLong("lastRunAt"))+" · "+rule.optLong("runCount")+" item runs",13,MUTED,false));if(rule.has("error"))row.addView(text(rule.optString("error"),13,Color.rgb(239,68,68),false));
             row.setOnClickListener(v->AutomationEditor.show(this,data,rule,INK,MUTED,this::saveAutomation));
-            row.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle(rule.optString("name")).setItems(new String[]{"Edit","Move up","Move down","Delete"},(d,choice)->{
-                if(choice==0)AutomationEditor.show(this,data,rule,INK,MUTED,this::saveAutomation);
-                else if(choice==3)new AlertDialog.Builder(this).setTitle("Delete automation?").setMessage("This stops future runs. Previously applied colors, task changes and reminders remain.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(x,w)->mutateAutomations(rule.optString("id"),-1)).show();
-                else mutateAutomations(rule.optString("id"),choice==1?-2:1);
-            }).show();return true;});
+            row.setOnLongClickListener(v->{automationMenu(rule);return true;});
+            row.setOnDragListener((v,event)->{
+                if(!(event.getLocalState() instanceof AutomationDrag drag))return false;
+                boolean target=!id.equals(drag.id);
+                switch(event.getAction()){
+                    case DragEvent.ACTION_DRAG_ENTERED:
+                        if(target)row.setBackground(shape(SURFACE,ACCENT));
+                        break;
+                    case DragEvent.ACTION_DRAG_LOCATION:
+                        drag.track(row,event.getY());
+                        break;
+                    case DragEvent.ACTION_DROP:
+                        drag.stop();
+                        if(target)row.post(()->changeAutomationOrder(drag.id,id,0));
+                        break;
+                    case DragEvent.ACTION_DRAG_ENDED:
+                        drag.stop();
+                        // Restore the row even when a drag leaves the list or is canceled.
+                    case DragEvent.ACTION_DRAG_EXITED: row.setBackground(shape(SURFACE,BORDER));break;
+                    default: break;
+                }
+                return true;
+            });
         }
     }
+
+    private final class AutomationDrag {
+        private final String id;
+        private final ScrollView scroll;
+        private final int[] location=new int[2];
+        private final Runnable frame=this::scrollStep;
+        private int speed;
+        private boolean scrolling;
+
+        AutomationDrag(String id,ScrollView scroll){this.id=id;this.scroll=scroll;}
+
+        void track(View row,float y){
+            row.getLocationOnScreen(location);
+            float fingerY=location[1]+y;
+            scroll.getLocationOnScreen(location);
+            speed=Math.round(DragAutoScroll.speedFraction(fingerY,location[1],location[1]+scroll.getHeight())*dp(16));
+            if(speed!=0&&!scrolling){
+                scrolling=true;
+                scroll.postOnAnimation(frame);
+            }
+        }
+
+        private void scrollStep(){
+            if(speed==0||!scroll.isAttachedToWindow()||!scroll.canScrollVertically(Integer.signum(speed))){
+                scrolling=false;
+                return;
+            }
+            scroll.scrollBy(0,speed);
+            scroll.postOnAnimation(frame);
+        }
+
+        void stop(){
+            speed=0;
+            scrolling=false;
+            scroll.removeCallbacks(frame);
+        }
+    }
+
+    private void automationMenu(JSONObject rule){
+        String id=rule.optString("id");
+        new AlertDialog.Builder(this).setTitle(rule.optString("name"))
+                .setItems(new String[]{"Edit","Move to top","Move up","Move down","Move to bottom","Delete"},(d,choice)->{
+                    switch(choice){
+                        case 0: AutomationEditor.show(this,data,rule,INK,MUTED,this::saveAutomation);break;
+                        case 1: changeAutomationOrder(id,null,Integer.MIN_VALUE);break;
+                        case 2: changeAutomationOrder(id,null,-1);break;
+                        case 3: changeAutomationOrder(id,null,1);break;
+                        case 4: changeAutomationOrder(id,null,Integer.MAX_VALUE);break;
+                        case 5: new AlertDialog.Builder(this).setTitle("Delete automation?")
+                                .setMessage("This stops future runs. Previously applied colors, task changes and reminders remain.")
+                                .setNegativeButton("Cancel",null).setPositiveButton("Delete",(x,w)->changeAutomationOrder(id,null,0)).show();
+                    }
+                }).show();
+    }
+
     private void saveAutomation(JSONObject rule){
         JSONObject previous=data;try{JSONObject draft=BoardTemplate.copy(data);JSONArray rules=array(draft,"automations");boolean replaced=false;
             for(int i=0;i<rules.length();i++)if(rule.optString("id").equals(at(rules,i).optString("id"))){rules.put(i,rule);replaced=true;break;}if(!replaced)rules.put(rule);
             JSONObject state=draft.optJSONObject("automationState");if(state!=null)state.remove(rule.optString("id"));data=draft;if(!save()){data=previous;throw new IllegalStateException("Automation could not be saved.");}show();for(int i=0;i<rule.getJSONArray("actions").length();i++)if(rule.getJSONArray("actions").getJSONObject(i).optString("type").equals("reminder")&&!ReminderScheduler.notificationsAllowed(this)){notificationAccess();break;}
         }catch(JSONException e){data=previous;error("Could not save automation",e.getMessage());}
     }
-    private void mutateAutomations(String id,int direction){JSONObject previous=data;try{data=BoardTemplate.copy(data);JSONArray rules=array(data,"automations");for(int i=0;i<rules.length();i++)if(id.equals(at(rules,i).optString("id"))){if(direction==-1)rules.remove(i);else{int destination=i+(direction==-2?-1:1);if(destination>=0&&destination<rules.length()){Object other=rules.get(destination);rules.put(destination,rules.get(i));rules.put(i,other);}}break;}if(!save())data=previous;show();}catch(JSONException e){data=previous;error("Could not change automation",e.getMessage());}}
+    private void changeAutomationOrder(String id,String targetId,int offset){
+        JSONObject previous=data;
+        try{
+            JSONObject draft=BoardTemplate.copy(data);
+            JSONArray rules=array(draft,"automations");
+            int from=WorkItemArchive.index(rules,id);
+            if(from<0)return;
+            if(targetId==null&&offset==0)rules.remove(from);
+            else{
+                int to=targetId!=null?WorkItemArchive.index(rules,targetId):
+                        (int)Math.max(0,Math.min(rules.length()-1,(long)from+offset));
+                if(!AutomationEngine.reorder(rules,from,to))return;
+            }
+            data=draft;
+            if(!save()){data=previous;return;}
+            refreshKeepingScroll();
+        }catch(JSONException e){data=previous;error("Could not change automation",e.getMessage());}
+    }
     private void remindersView(){
         empty("Green: alerts enabled on this device. Red: alerts disabled on this device. Subscribing here does not change another device's alerts. Past reminders may alert immediately when enabled.");
         EditText search=new EditText(this);search.setSingleLine();search.setHint("Search reminders and work items");content.addView(search);
