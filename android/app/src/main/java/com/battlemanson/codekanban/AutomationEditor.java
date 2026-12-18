@@ -13,8 +13,10 @@ import java.util.function.Consumer;
 /** Native rule builder: repeatable conditions and actions, without requiring JSON editing. */
 final class AutomationEditor {
     private static final String[] TRIGGER_LABELS={"Work item created","Work item updated","Work item moved to a column","Conditions become true (including age)","Button tapped","Button double-tapped","Button long-pressed","Work item swiped left","Work item swiped right","Long swipe left (swipe and hold)","Long swipe right (swipe and hold)"};
-    private static final String[] FIELD_LABELS={"Column name","Previous column name","Item age (hours)","Column age (hours)","Title","Description","Labels","Priority","Story points","Difficulty","Due date overdue (true/false)","All tasks complete (true/false)","Recurring configured (true/false)","Work item tag","Column tag","Board tag"};
-    private static final String[] OP_LABELS={"Equals","Does not equal","Contains","At least","At most"};
+    private static final String[] FIELD_LABELS={"Column name","Previous column name","Item age (hours)","Column age (hours)","Title","Description","Labels","Priority","Story points","Difficulty","Due date overdue (true/false)","All tasks complete (true/false)","Recurring configured (true/false)","Work item tag","Column tag","Board tag","User preference","Formula"};
+    private static final String[] OP_LABELS={"Equals","Does not equal","Contains","At least","At most","Has a value","Has no value"};
+    private static final String[] PREFERENCE_OPS={"eq","ne","gte","lte","present","absent"};
+    private static final String[] PREFERENCE_OP_LABELS={"Equals","Does not equal","At least","At most","Has a value","Has no value"};
     private static final String[] ACTION_LABELS={"Set card accent color","Clear card accent color","Complete all tasks","Reopen all tasks","Add reminder after minutes","Add label","Set priority","Set story points","Set difficulty","Reset column age to zero","Set column age (hours)","Reset item age to zero","Set item age (hours)","Set title","Set description","Set due date (YYYY-MM-DD)","Clear due date","Move to column","Move to archive","Move to next column","Move to previous column","Add tag to work item","Revoke tag from work item","Add tag to column","Revoke tag from column","Add tag to board","Revoke tag from board"};
     private final Activity activity;private final JSONObject data,rule;private final int ink,muted;private final Consumer<JSONObject> saved;
     private LinearLayout conditions,actions;private EditText name,buttonId;private Spinner scope,trigger,match,buttonSource;private CheckBox enabled;
@@ -75,35 +77,77 @@ final class AutomationEditor {
     private void addButtons(JSONObject owner,String location,String source,List<String> names,List<String> ids,List<String> sources)throws JSONException{JSONArray buttons=owner.optJSONArray("buttons");if(buttons==null)return;for(int i=0;i<buttons.length();i++){JSONObject b=buttons.getJSONObject(i);names.add(b.optString("label")+" ["+b.optString("id")+"] · "+location);ids.add(b.optString("id"));sources.add(source);}}
     private void render(){try{
         conditions.removeAllViews();JSONArray cs=rule.getJSONArray("conditions");if(cs.length()==0)conditions.addView(text("No conditions: match every work item in scope.",14,muted));
-        for(int i=0;i<cs.length();i++){final int n=i;JSONObject c=cs.getJSONObject(i);TextView row=text(FIELD_LABELS[index(AutomationEngine.FIELDS,c.optString("field"))]+" "+OP_LABELS[index(AutomationEngine.OPS,c.optString("op"))].toLowerCase(Locale.ROOT)+" "+(AutomationEngine.tagField(c.optString("field"))==null?c.optString("value"):tagName(c.optString("value"))),15,ink);conditions.addView(row);row.setOnClickListener(v->condition(c,n));}
+        for(int i=0;i<cs.length();i++){final int n=i;JSONObject c=cs.getJSONObject(i);TextView row=text(conditionSummary(c),15,ink);conditions.addView(row);row.setOnClickListener(v->condition(c,n));}
         actions.removeAllViews();JSONArray as=rule.getJSONArray("actions");if(as.length()==0)actions.addView(text("Add an action to finish this rule.",14,muted));
         for(int i=0;i<as.length();i++){final int n=i;JSONObject a=as.getJSONObject(i);TextView row=text((i+1)+". "+ACTION_LABELS[index(AutomationEngine.ACTIONS,a.optString("type"))]+(a.optString("value").isEmpty()?"":": "+(AutomationEngine.tagAction(a.optString("type"))==null?a.optString("value"):tagName(a.optString("value")))),15,ink);actions.addView(row);row.setOnClickListener(v->action(a,n));}
     }catch(JSONException e){throw new IllegalStateException(e);}}
+    private String conditionSummary(JSONObject condition) {
+        String field=condition.optString("field"), op=condition.optString("op"), value=condition.optString("value");
+        if(field.equals("formula"))return "Formula · "+value;
+        String label=FIELD_LABELS[index(AutomationEngine.FIELDS,field)]+" "+OP_LABELS[index(AutomationEngine.OPS,op)].toLowerCase(Locale.ROOT);
+        return AutomationEngine.presenceOperator(op)?label:label+" "+(AutomationEngine.tagField(field)==null?value:tagName(value));
+    }
+
     private void condition(JSONObject source,int position){
-        LinearLayout form=vertical();form.setPadding(dp(20),dp(10),dp(20),dp(12));Spinner field=spinner(form,FIELD_LABELS,index(AutomationEngine.FIELDS,source==null?"column":source.optString("field"))),op=spinner(form,OP_LABELS,index(AutomationEngine.OPS,source==null?"eq":source.optString("op")));
-        EditText value=input(form,source==null?"":source.optString("value"),"Comparison value");
+        LinearLayout form=vertical();form.setPadding(dp(20),dp(10),dp(20),dp(12));Spinner field=spinner(form,FIELD_LABELS,index(AutomationEngine.FIELDS,source==null?"column":source.optString("field"))),op=spinner(form,Arrays.copyOf(OP_LABELS,5),index(AutomationEngine.OPS,source==null||"userPreference".equals(source.optString("field"))?"eq":source.optString("op")));
+        Spinner preferenceOp=spinner(form,PREFERENCE_OP_LABELS,index(PREFERENCE_OPS,source==null?"eq":source.optString("op")));
+        boolean existingFormula=source!=null&&"formula".equals(source.optString("field"));
+        EditText value=input(form,source==null||existingFormula?"":source.optString("value"),"Comparison value");
+        EditText formula=input(form,existingFormula?source.optString("value"):"","Enter a true/false formula");
+        formula.setSingleLine(false);
+        formula.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        formula.setMinLines(2);
+        TextView formulaHelp=text("Examples\nthis.user_preference >= 5\nthis.column not in [\"Completed\", \"Intend\"]\nthis.board.name == \"Projects\"\nthis.tasks[0].done == true\nany(this.children, it.priority >= 3)\n\nUse .length for lists, exists(this.due) to check for a property, and and/or to combine checks. Use double quotes around text.",13,muted);
+        form.addView(formulaHelp);
         String[] conditionTag={source!=null&&AutomationEngine.tagField(source.optString("field"))!=null?source.optString("value"):""};
         Button tag=tagPicker(conditionTag[0],id->conditionTag[0]=id);
         Spinner tagOp=spinner(form,new String[]{"Has tag","Does not have tag"},source!=null&&"ne".equals(source.optString("op"))?1:0);
         form.addView(tag);
         int columnButtonIndex=form.getChildCount();
-        button(form,"Choose a column name",()->{try{Set<String> names=new LinkedHashSet<>();JSONArray boards=data.getJSONArray("boards");String boardId=boardIds.get(scope.getSelectedItemPosition());for(int b=0;b<boards.length();b++){JSONObject board=boards.getJSONObject(b);if(!boardId.isEmpty()&&!boardId.equals(board.optString("id")))continue;JSONArray columns=board.getJSONArray("columns");for(int c=0;c<columns.length();c++)names.add(columns.getJSONObject(c).optString("name"));}String[] options=names.toArray(new String[0]);new AlertDialog.Builder(activity).setTitle("Column name").setItems(options,(d,n)->{field.setSelection(0);op.setSelection(0);value.setText(options[n]);}).setNegativeButton("Cancel",null).show();}catch(JSONException e){value.setError(e.getMessage());}});
-        Runnable showTagCondition=()->{
-            boolean tagged=AutomationEngine.tagField(AutomationEngine.FIELDS[field.getSelectedItemPosition()])!=null;
+        button(form,"Choose a column name",()->{try{Set<String> names=new LinkedHashSet<>();JSONArray boards=data.getJSONArray("boards");String boardId=boardIds.get(scope.getSelectedItemPosition());for(int b=0;b<boards.length();b++){JSONObject board=boards.getJSONObject(b);if(!boardId.isEmpty()&&!boardId.equals(board.optString("id")))continue;JSONArray columns=board.getJSONArray("columns");for(int c=0;c<columns.length();c++)names.add(columns.getJSONObject(c).optString("name"));}String[] options=names.toArray(new String[0]);new AlertDialog.Builder(activity).setTitle("Column name").setItems(options,(d,n)->{op.setSelection(0);value.setText(options[n]);}).setNegativeButton("Cancel",null).show();}catch(JSONException e){value.setError(e.getMessage());}});
+        Runnable showConditionInputs=()->{
+            String selected=AutomationEngine.FIELDS[field.getSelectedItemPosition()];
+            boolean tagged=AutomationEngine.tagField(selected)!=null, expression=selected.equals("formula");
+            boolean preference=selected.equals("userPreference");
+            boolean presence=preference&&AutomationEngine.presenceOperator(PREFERENCE_OPS[preferenceOp.getSelectedItemPosition()]);
             tag.setVisibility(tagged?View.VISIBLE:View.GONE);
             tagOp.setVisibility(tagged?View.VISIBLE:View.GONE);
-            value.setVisibility(tagged?View.GONE:View.VISIBLE);
-            op.setVisibility(tagged?View.GONE:View.VISIBLE);
-            form.getChildAt(columnButtonIndex).setVisibility(tagged?View.GONE:View.VISIBLE);
+            value.setVisibility(tagged||expression||presence?View.GONE:View.VISIBLE);
+            op.setVisibility(tagged||expression||preference?View.GONE:View.VISIBLE);
+            preferenceOp.setVisibility(preference?View.VISIBLE:View.GONE);
+            formula.setVisibility(expression?View.VISIBLE:View.GONE);
+            formulaHelp.setVisibility(expression?View.VISIBLE:View.GONE);
+            form.getChildAt(columnButtonIndex).setVisibility(selected.equals("column")||selected.equals("previousColumn")?View.VISIBLE:View.GONE);
         };
-        field.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
-            @Override public void onItemSelected(AdapterView<?> parent,View view,int index,long id){showTagCondition.run();}
+        AdapterView.OnItemSelectedListener conditionInputs=new AdapterView.OnItemSelectedListener(){
+            @Override public void onItemSelected(AdapterView<?> parent,View view,int index,long id){showConditionInputs.run();}
             @Override public void onNothingSelected(AdapterView<?> parent){}
-        });
-        showTagCondition.run();
+        };
+        field.setOnItemSelectedListener(conditionInputs);
+        preferenceOp.setOnItemSelectedListener(conditionInputs);
+        showConditionInputs.run();
         form.addView(text("For stale work items: Column age At least 48 hours (2 days). Column age resets to zero on every move, including returning to a previous column or moving to another board. Ordinary edits do not reset it. Use Conditions become true to check as time passes. Tap a condition or action to edit or remove it.",13,muted));
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Condition").setView(form).setNegativeButton("Cancel",null).setNeutralButton(position<0?null:"Remove",(d,w)->{rule.optJSONArray("conditions").remove(position);render();}).setPositiveButton("Done",null).create();
-        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{String selected=AutomationEngine.FIELDS[field.getSelectedItemPosition()];boolean tagged=AutomationEngine.tagField(selected)!=null;if(tagged&&conditionTag[0].isEmpty()){tag.setError("Choose a tag");return;}JSONObject c=new JSONObject().put("field",selected).put("op",tagged?(tagOp.getSelectedItemPosition()==0?"eq":"ne"):AutomationEngine.OPS[op.getSelectedItemPosition()]).put("value",tagged?conditionTag[0]:value.getText().toString());JSONArray cs=rule.getJSONArray("conditions");if(position<0)cs.put(c);else cs.put(position,c);render();dialog.dismiss();}catch(JSONException e){value.setError(e.getMessage());}}));dialog.show();
+        ScrollView scroll=new ScrollView(activity);
+        scroll.addView(form);
+        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Condition").setView(scroll).setNegativeButton("Cancel",null).setNeutralButton(position<0?null:"Remove",(d,w)->{rule.optJSONArray("conditions").remove(position);render();}).setPositiveButton("Done",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
+            String selected=AutomationEngine.FIELDS[field.getSelectedItemPosition()];
+            boolean tagged=AutomationEngine.tagField(selected)!=null, expression=selected.equals("formula");
+            if(tagged&&conditionTag[0].isEmpty()){tag.setError("Choose a tag");return;}
+            try{
+                String operator=expression?"eq":tagged?(tagOp.getSelectedItemPosition()==0?"eq":"ne"):
+                        selected.equals("userPreference")?PREFERENCE_OPS[preferenceOp.getSelectedItemPosition()]:
+                        AutomationEngine.OPS[op.getSelectedItemPosition()];
+                String comparison=expression?formula.getText().toString().trim():tagged?conditionTag[0]:
+                        AutomationEngine.presenceOperator(operator)?"":value.getText().toString();
+                if(expression)AutomationFormula.validate(comparison);
+                JSONObject condition=new JSONObject().put("field",selected).put("op",operator).put("value",comparison);
+                JSONArray cs=rule.getJSONArray("conditions");
+                if(position<0)cs.put(condition);else cs.put(position,condition);
+                render();dialog.dismiss();
+            }catch(JSONException e){(expression?formula:value).setError(e.getMessage());}
+        }));
+        dialog.show();
     }
     private String tagName(String id) {
         ResourceTags.Tag tag=tags.get(id);

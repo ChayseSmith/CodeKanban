@@ -141,7 +141,52 @@ public final class AutomationEngineTest {
         check(ResourceTags.catalog(untagged).containsKey(tag.id()), "removing assignments retains the definition");
     }
 
+    static void formulaConditions() throws Exception {
+        JSONObject live=fixture();
+        JSONObject board=live.getJSONArray("boards").getJSONObject(0).put("name","Projects");
+        JSONObject current=board.getJSONArray("columns").getJSONObject(0);
+        JSONObject destination=board.getJSONArray("columns").getJSONObject(1);
+        card(live).put("userPreference",7).put("priority","4").put("due","2026-12-19");
+        JSONObject child=new JSONObject().put("id","child").put("parentId","item").put("priority","9")
+                .put("tasks",new JSONArray().put(new JSONObject().put("title","Review").put("done",true)));
+        destination.getJSONArray("cards").put(child);
+        AutomationEngine.Item item=new AutomationEngine.Item(board,current,card(live));
+        check(AutomationFormula.matches("this.user_preference >= 5 and this.column not in [\"Completed\", \"Intend\"]",item),
+                "preference alias and column-name membership");
+        check(AutomationFormula.matches("this.board.name == \"Projects\" and this.column.name == \"To Do\"",item),
+                "board and column dot notation");
+        check(AutomationFormula.matches("this.children[0].column.name == \"Done\" and this.children[0].tasks[0].done",item),
+                "child location and nested checklist data");
+        check(AutomationFormula.matches("any(this.children, it.priority > this.priority) and all(this.tasks, !it.done)",item),
+                "array predicates with outer work-item references");
+        check(AutomationFormula.matches("\"child\" in this.children.id and this.tasks.length == 2 and this.priority * 2 == 8",item),
+                "array projection, length, and arithmetic");
+        check(AutomationFormula.matches("!exists(this.children[4].title) and this.due < \"2026-12-20\"",item),
+                "missing properties and date strings");
+        check(!AutomationFormula.matches("this.unknown >= 3",item),"missing numeric values do not match");
+        try {
+            AutomationFormula.validate("this.column not in [\"Done\"");
+            throw new AssertionError("malformed formula should be rejected");
+        } catch (JSONException expected) {
+            check(expected.getMessage().contains("Expected"),"syntax error has an explanation");
+        }
+
+        JSONArray required=new JSONArray().put(condition("userPreference","present",""))
+                .put(condition("userPreference","gte","5"))
+                .put(condition("formula","eq","any(this.children, it.column.name == \"Done\")"));
+        live.getJSONArray("automations").put(rule("swipeLeft",required,new JSONArray().put(action("label","matched"))));
+        AutomationEngine.Swipe swipe=new AutomationEngine.Swipe("board","item","swipeLeft");
+        JSONObject draft=BoardTemplate.copy(live);
+        check(AutomationEngine.run(draft,live,NOW,"test",null,swipe,id->true)&&card(draft).optString("labels").equals("matched"),
+                "formula and basic preference conditions participate in a rule");
+        card(live).put("userPreference",0);
+        required.put(0,condition("userPreference","absent","")).remove(1);
+        draft=BoardTemplate.copy(live);
+        check(AutomationEngine.run(draft,live,NOW,"test",null,swipe,id->true),"cleared rank is treated as unset");
+    }
+
     public static void main(String[] args)throws Exception{
+        formulaConditions();
         tagAutomations();
         longSwipes();
         adjacentColumnMoves();

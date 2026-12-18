@@ -108,6 +108,16 @@ On the **Beta** update channel, Code Kanban checks `update.json` about once per 
 
 Open **Automations → Create automation** to choose a board scope, trigger, All/Any conditions, and one or more ordered actions. Tap a rule to edit it, use its switch to enable/disable it, or long-press to reorder/delete it. Run counts and last-run times appear on each rule. Rules and runtime state are included in board backups. Restoring does not replay create/move events.
 
+Choose **User preference** to compare rank numerically or check whether a positive rank is set. Choose **Formula** to write a condition that returns true or false. Use double quotes for text and combine conditions with `and`, `or`, and `not (...)`.
+
+- `this.user_preference >= 5` compares the current item's rank.
+- `this.column not in ["Completed", "Intend"]` compares the current column by name. Use `this.column.name` or `this.board.name` to read the name explicitly.
+- `this.tasks[0].done == true` checks the first checklist task. List indexes start at zero.
+- `any(this.children, it.priority >= 3 and it.column.name == "Review")` checks whether a direct child matches. Use `all(list, condition)` to require every member to match. An empty list satisfies `all`, so also check `list.length > 0` if it must contain an item.
+- `exists(this.due) and this.due != ""` checks for a populated due date. An absent property or an out-of-range index evaluates to `null`.
+
+Paths can reference stored fields, such as `this.recurrenceSchedule.days` and `this.tags[0].name`, as well as related objects. Use `this.parent`, `this.children`, `this.tasks`, `this.board`, and `this.column` to start a related path. Child work items can use these same paths. Use **Conditions become true** to react to a related item's change.
+
 Triggers: work item created, work item fields updated, moved into another column/board, and conditions becoming true. Conditions include current/previous column name, item age and time in column (hours), title, description, labels, priority, story points, difficulty, overdue due date and task completion. Board scope applies to one board, not automatically to its nested boards. Column names are case-insensitive; renaming a column requires updating rules referencing its name. Due-date checks use local calendar dates.
 
 Actions: set/clear card accent color, complete/reopen all tasks, add a reminder after a configurable number of minutes, add a label, or set priority/story points/difficulty. Automated reminders use ordinary notifications and originate on the device executing the automation, respecting the reminder subscription model. Notification and timing permissions are still required. They can be edited into full-screen alarms afterwards.

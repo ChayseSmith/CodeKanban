@@ -9,8 +9,8 @@ final class AutomationEngine {
     static final String LONG_SWIPE_LEFT="longSwipeLeft", LONG_SWIPE_RIGHT="longSwipeRight";
     static final long QUICK_SWIPE_MS=1500;
     static final String[] TRIGGERS={"created","updated","moved","conditions","buttonTap","buttonDoubleTap","buttonLongPress",SWIPE_LEFT,SWIPE_RIGHT,LONG_SWIPE_LEFT,LONG_SWIPE_RIGHT};
-    static final String[] FIELDS={"column","previousColumn","ageHours","columnAgeHours","title","description","labels","priority","points","difficulty","overdue","tasksComplete","recurring","itemTag","columnTag","boardTag"};
-    static final String[] OPS={"eq","ne","contains","gte","lte"};
+    static final String[] FIELDS={"column","previousColumn","ageHours","columnAgeHours","title","description","labels","priority","points","difficulty","overdue","tasksComplete","recurring","itemTag","columnTag","boardTag","userPreference","formula"};
+    static final String[] OPS={"eq","ne","contains","gte","lte","present","absent"};
     static final String ARCHIVE = "archive";
     static final String MOVE_NEXT_COLUMN = "moveToNextColumn", MOVE_PREVIOUS_COLUMN = "moveToPreviousColumn";
     static final String[] ACTIONS={"color","clearColor","completeTasks","reopenTasks","reminder","label","priority","points","difficulty","resetColumnAge","setColumnAgeHours","resetItemAge","setItemAgeHours","title","description","due","clearDue","moveToColumn",ARCHIVE,MOVE_NEXT_COLUMN,MOVE_PREVIOUS_COLUMN,"addItemTag","removeItemTag","addColumnTag","removeColumnTag","addBoardTag","removeBoardTag"};
@@ -49,6 +49,8 @@ final class AutomationEngine {
         if(actions.length()==0)throw new JSONException("Add at least one action.");
         for(int i=0;i<conditions.length();i++){JSONObject c=conditions.getJSONObject(i);String field=c.getString("field"),op=c.getString("op");
             if(!Arrays.asList(FIELDS).contains(field)||!Arrays.asList(OPS).contains(op))throw new JSONException("Unsupported condition.");
+            if(field.equals("formula")){AutomationFormula.validate(c.getString("value"));continue;}
+            if(field.equals("userPreference")&&presenceOperator(op))continue;
             if(tagField(field)!=null&&(!Arrays.asList("eq","ne").contains(op)||c.getString("value").isEmpty()))throw new JSONException("Choose a tag and whether it is assigned.");
             if(numeric(field)){double v=number(c.getString("value"));if(!Double.isFinite(v)||v<0)throw new JSONException("Numeric conditions require a non-negative number.");if(!Arrays.asList("eq","ne","gte","lte").contains(op))throw new JSONException("Choose a numeric comparison.");}
             else if(!Arrays.asList("eq","ne","contains").contains(op))throw new JSONException("Choose a text comparison.");
@@ -87,7 +89,8 @@ final class AutomationEngine {
             default: return item.card;
         }
     }
-    private static boolean numeric(String field){return Arrays.asList("ageHours","columnAgeHours","priority","points","difficulty").contains(field);}
+    static boolean presenceOperator(String op){return op.equals("present")||op.equals("absent");}
+    private static boolean numeric(String field){return Arrays.asList("ageHours","columnAgeHours","priority","points","difficulty","userPreference").contains(field);}
     private static double number(String value){try{return Double.parseDouble(value);}catch(Exception e){return Double.NaN;}}
     private static Item previous(Item item,List<Item> before,List<Item> current){
         for(Item old:before)if(old.key().equals(item.key()))return old;
@@ -228,12 +231,21 @@ final class AutomationEngine {
     }
     private static boolean condition(JSONObject condition,Item item,Item before,long now)throws JSONException{
         String field=condition.getString("field"),op=condition.getString("op"),wanted=condition.getString("value"),value;
+        if(field.equals("formula"))return AutomationFormula.matches(wanted,item);
         ResourceTags.Scope tagScope=tagField(field);
         if(tagScope!=null){
             boolean assigned=ResourceTags.has(tagTarget(item,tagScope),wanted);
             return op.equals("eq")==assigned;
         }
         switch(field){
+            case "userPreference":
+                Object rank=WorkItemQuery.raw(item.card,"userPreference");
+                value=rank==null?"":rank.toString();
+                if(presenceOperator(op)){
+                    double preference=number(value);
+                    return op.equals("present")== (Double.isFinite(preference)&&preference>0);
+                }
+                break;
             case "column":value=item.column.optString("name");break;
             case "previousColumn":value=before==null?"":before.column.optString("name");break;
             case "ageHours":value=Double.toString(Math.max(0,now-item.card.optLong("createdAt",now))/3600000d);break;
