@@ -266,7 +266,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         nestedBoardsSection=renderNestedBoards(b,boards);
         dragBoardTargets=vertical();dragBoardTargets.setVisibility(View.GONE);content.addView(dragBoardTargets);TextView hint=text("DROP ON A BOARD TO MOVE",13,MUTED,true);pad(hint,10);dragBoardTargets.addView(hint);for(int i=0;i<boards.length();i++){JSONObject target=at(boards,i);if(target==b)continue;LinearLayout destination=new LinearLayout(this);destination.setGravity(Gravity.CENTER_VERTICAL);pad(destination,10);destination.setBackground(shape(SURFACE,BORDER));TextView icon=boardIcon(target,20);LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(34),dp(34));iconSize.rightMargin=dp(10);destination.addView(icon,iconSize);destination.addView(text(path(target),16,INK,true),new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);dragBoardTargets.addView(destination,p);dropBoards.put(destination,target);}
         LinearLayout columnHeader=new LinearLayout(this);columnHeader.setGravity(Gravity.CENTER_VERTICAL);TextView heading=text("Columns",18,INK,true);columnHeader.addView(heading,new LinearLayout.LayoutParams(0,-2,1));columnHeader.addView(action("Collapse all",()->collapseAllColumns(b)));content.addView(columnHeader);
-        LinearLayout results=vertical();content.addView(results);WorkItemQuery query=boardQuery(b);String key="board:"+b.optString("id");new WorkItemQueryControls(this,controls,query,expandedQueries.contains(key),()->renderBoardColumns(b,results,query),open->{if(open)expandedQueries.add(key);else expandedQueries.remove(key);},INK,MUTED);renderBoardColumns(b,results,query);
+        LinearLayout results=vertical();content.addView(results);WorkItemQuery query=boardQuery(b);String key="board:"+b.optString("id");new WorkItemQueryControls(this,controls,query,expandedQueries.contains(key),()->renderBoardColumns(b,results,query),open->{if(open)expandedQueries.add(key);else expandedQueries.remove(key);},INK,MUTED,null,order->saveBoardSort(b,query,order));renderBoardColumns(b,results,query);
         JSONArray cols=array(b,"columns");if(sharing==null||sharing.writable(b.optString("id")))button("+ Add column",()->input("Add column","Column name","",name->{cols.put(newColumn(name,palette[cols.length()%palette.length]));save();show();}));
     }
     private LinearLayout renderNestedBoards(JSONObject board,JSONArray boards){
@@ -335,7 +335,31 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         }).show();
     }
     private void deleteTree(String id){JSONArray bs=array(data,"boards");ArrayList<String> children=new ArrayList<>();for(int i=0;i<bs.length();i++)if(id.equals(at(bs,i).optString("parent")))children.add(at(bs,i).optString("id"));for(String child:children)deleteTree(child);remove(bs,id);}
-    private WorkItemQuery boardQuery(JSONObject board){return boardQueries.computeIfAbsent("board:"+board.optString("id"),id->new WorkItemQuery());}
+    private android.content.SharedPreferences sortPreferences(){return getSharedPreferences("work_item_sort",MODE_PRIVATE);}
+
+    private WorkItemQuery.Sort defaultSort(){
+        android.content.SharedPreferences settings=sortPreferences();
+        return new WorkItemQuery.Sort(settings.getString("default/field",""),settings.getString("default/direction","asc"));
+    }
+
+    private WorkItemQuery boardQuery(JSONObject board){
+        String id=board.optString("id"),key="board/"+id+"/";
+        WorkItemQuery query=boardQueries.computeIfAbsent("board:"+id,unused->new WorkItemQuery());
+        android.content.SharedPreferences settings=sortPreferences();
+        query.setSort(settings.contains(key+"field")?
+                new WorkItemQuery.Sort(settings.getString(key+"field",""),settings.getString(key+"direction","asc")):defaultSort());
+        query.tags=visibleTags;
+        return query;
+    }
+
+    private void saveBoardSort(JSONObject board, WorkItemQuery query, WorkItemQuery.Sort order){
+        String key="board/"+board.optString("id")+"/";
+        android.content.SharedPreferences.Editor settings=sortPreferences().edit();
+        if(order==null){
+            settings.remove(key+"field").remove(key+"direction").apply();
+            query.setSort(defaultSort());
+        }else settings.putString(key+"field",order.field()).putString(key+"direction",order.direction()).apply();
+    }
     private void renderBoardColumns(JSONObject board,LinearLayout results,WorkItemQuery query){results.removeAllViews();dropColumns.clear();cardViews.clear();JSONArray columns=array(board,"columns");int count=0;long now=System.currentTimeMillis();for(int i=0;i<columns.length();i++){JSONObject column=at(columns,i);List<WorkItemQuery.Row> matches=query.apply(WorkItemQuery.rows(board,column),now);if(!query.showColumn(matches))continue;count++;columnView(board,column,matches,results);}if(count==0&&query.filtering())empty(results,"No matching work items. Clear search or filters to show all columns.");}
     private void columnView(JSONObject b,JSONObject c,List<WorkItemQuery.Row> matches,LinearLayout results){
         LinearLayout box=tile(results);box.setBackground(columnBackground(c,false));dropColumns.put(box,new ColumnDrop(box,c,sourceBoard->sourceBoard==b?c:null));LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);box.addView(head);
@@ -1017,11 +1041,19 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private void all(){
         String key = "all-work";
         WorkItemQuery query = boardQueries.computeIfAbsent(key, unused -> new WorkItemQuery());
+        query.tags=visibleTags;
+        Map<String,String> boardChoices=new LinkedHashMap<>();
+        JSONArray boards=array(data,"boards");
+        for(int i=0;i<boards.length();i++){
+            JSONObject board=at(boards,i);
+            if(board!=null)boardChoices.put(board.optString("id"),path(board));
+        }
+        query.parentBoards.retainAll(boardChoices.keySet());
         LinearLayout controls = vertical(), results = vertical();
         content.addView(controls);
         Runnable render = () -> renderAllWork(results, query);
         new WorkItemQueryControls(this, controls, query, expandedQueries.contains(key), render,
-                open -> { if (open) expandedQueries.add(key); else expandedQueries.remove(key); }, INK, MUTED);
+                open -> { if (open) expandedQueries.add(key); else expandedQueries.remove(key); }, INK, MUTED, boardChoices, null);
         LinearLayout options = new LinearLayout(this);
         options.setGravity(Gravity.CENTER_VERTICAL);
         CheckBox group = new CheckBox(this);
@@ -1031,7 +1063,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         group.setOnCheckedChangeListener((button, checked) -> { allWorkGroupByBoard = checked; render.run(); });
         options.addView(group, new LinearLayout.LayoutParams(0, -2, 1));
         options.addView(action("Collapse all", () -> {
-            for (CrossBoardColumns.Column column : CrossBoardColumns.joined(array(data,"boards"))) {
+            for (CrossBoardColumns.Column column : CrossBoardColumns.joined(query.scopedBoards(array(data,"boards")))) {
                 collapsedAllWorkColumns.add(column.key);
                 for (String boardId : column.destinations.keySet()) {
                     collapsedAllWorkGroups.add(new AllWorkGroup(column.key, boardId));
@@ -1047,7 +1079,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private void renderAllWork(LinearLayout results, WorkItemQuery query) {
         results.removeAllViews();
         dropColumns.clear();
-        List<CrossBoardColumns.Column> columns = CrossBoardColumns.joined(array(data,"boards"));
+        List<CrossBoardColumns.Column> columns = CrossBoardColumns.joined(query.scopedBoards(array(data,"boards")));
         if (columns.isEmpty()) {
             empty(results,"No boards with columns available.");
             return;
@@ -1250,11 +1282,38 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private void resetCloud(){CloudSync.reset();CloudSharing.reset();DeveloperAccess.reset();}
     private void viewingMenu(View anchor){if(!ViewAs.active())return;PopupMenu menu=new PopupMenu(this,anchor);menu.getMenu().add("Stop viewing as");menu.setOnMenuItemClickListener(item->{endViewing(false);return true;});menu.show();}
     private void endViewing(boolean forced){if(!ViewAs.active())return;if(!forced&&syncPending()){error("Sync in progress","Wait for pending changes to finish before ending this session.");return;}detachCloud();resetCloud();ViewAs.end();getIntent().putExtra("settingsOpen",true);recreate();}
+    private void editDefaultSort(){
+        LinearLayout form=vertical();
+        pad(form,16);
+        WorkItemQuery.Sort current=defaultSort();
+        Spinner field=new Spinner(this),direction=new Spinner(this);
+        form.addView(text("Sort by",14,INK,true));
+        field.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,WorkItemQueryControls.sortChoices()));
+        field.setSelection(WorkItemQueryControls.sortIndex(current.field()));
+        form.addView(field);
+        form.addView(text("Sort direction",14,INK,true));
+        direction.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Ascending","Descending"}));
+        direction.setSelection(current.direction().equals("desc")?1:0);
+        form.addView(direction);
+        new AlertDialog.Builder(this).setTitle("Default board sort").setView(form)
+                .setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
+                    String sort=WorkItemQueryControls.sortField(field.getSelectedItemPosition());
+                    sortPreferences().edit().putString("default/field",sort)
+                            .putString("default/direction",direction.getSelectedItemPosition()==1?"desc":"asc").apply();
+                    refreshKeepingScroll();
+                }).show();
+    }
+
     private void settings(){
         section("Appearance");
         Spinner theme=new Spinner(this);theme.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Light Mode","Dark Mode","Follow Device"}));
         theme.setSelection("light".equals(themeMode())?0:"dark".equals(themeMode())?1:2);content.addView(theme);
         theme.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> parent){}public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){String selected=new String[]{"light","dark","device"}[position],previous=themeMode();if(!selected.equals(previous)){getPreferences(MODE_PRIVATE).edit().putString("themeMode",selected).apply();if(save()){Intent intent=getIntent();intent.putExtra("settingsOpen",true);recreate();}else getPreferences(MODE_PRIVATE).edit().putString("themeMode",previous).apply();}}});
+
+        WorkItemQuery.Sort sort=defaultSort();
+        String order=sort.field().isEmpty()?"Board order":WorkItemQuery.label(sort.field())+
+                (sort.direction().equals("desc")?" · Descending":" · Ascending");
+        content.addView(action("Default board sort · "+order,this::editDefaultSort));
 
         try{JSONObject t=template();JSONArray lists=t.getJSONArray("lists");
             TextView columnsToggle=action((defaultColumnsExpanded?"▾":"▸")+"  Default Columns",()->{defaultColumnsExpanded=!defaultColumnsExpanded;show();});columnsToggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);columnsToggle.setContentDescription((defaultColumnsExpanded?"Collapse":"Expand")+" Default Columns");content.addView(columnsToggle);
