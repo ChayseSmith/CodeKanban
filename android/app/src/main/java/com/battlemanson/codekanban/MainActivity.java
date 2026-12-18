@@ -61,7 +61,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private boolean allWorkGroupByBoard = true;
     private final Map<String,View> cardViews=new HashMap<>();
     private final Set<String> expandedChildren=new HashSet<>(), expandedTasks=new HashSet<>();
-    private final Map<View,JSONObject> dropBoards=new LinkedHashMap<>(); private LinearLayout dragBoardTargets;
+    private final Map<View,JSONObject> dropBoards=new LinkedHashMap<>(); private LinearLayout dragBoardTargets,nestedBoardsSection;
     private final String[] palette={"#6366f1","#0d9488","#f59e0b","#e11d48","#0284c7","#9333ea"};
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     private JSONObject obj(){return new JSONObject();} private JSONArray arr(){return new JSONArray();}
@@ -196,7 +196,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private void pad(View v,int n){v.setPadding(dp(n),dp(n),dp(n),dp(n));}
     private TextView action(String title,Runnable r){TextView t=text(title,15,ACCENT,true);pad(t,12);t.setGravity(Gravity.CENTER);t.setOnClickListener(v->r.run());return t;}
-    private void show(){dropColumns.clear();dropBoards.clear();cardViews.clear();dragBoardTargets=null;betaBuildRow=null;if(data==null){betaBuildStatus.bind(null);return;}visibleTags=ResourceTags.catalog(data);root=vertical();root.setBackgroundColor(BG);
+    private void show(){dropColumns.clear();dropBoards.clear();cardViews.clear();dragBoardTargets=null;nestedBoardsSection=null;betaBuildRow=null;if(data==null){betaBuildStatus.bind(null);return;}visibleTags=ResourceTags.catalog(data);root=vertical();root.setBackgroundColor(BG);
         root.setOnApplyWindowInsetsListener((view,insets)->{
             int left,top,right,bottom;
             if(android.os.Build.VERSION.SDK_INT>=30){
@@ -237,7 +237,8 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private TextView boardIcon(JSONObject board,int size){int color=boardIconColor(board);TextView icon=text("▦",size,color,true);try{MdiIcons library=MdiIcons.load(this);MdiIcons.Icon selected=library.get(board.optString("boardIcon",MdiIcons.DEFAULT));if(selected!=null){icon.setTypeface(library.font);icon.setText(selected.glyph());}}catch(Exception e){android.util.Log.e("CodeKanban","Unable to load board icons",e);}icon.setGravity(Gravity.CENTER);icon.setIncludeFontPadding(false);icon.setBackground(shape(BoardIconPicker.iconBackdrop(color),0));icon.setContentDescription("Board icon");return icon;}
     private void boardTile(LinearLayout parent,JSONObject b){LinearLayout tile=tile(parent),row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);tile.addView(row);TextView icon=boardIcon(b,26);LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(44),dp(44));iconSize.rightMargin=dp(12);row.addView(icon,iconSize);LinearLayout labels=vertical();row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));labels.addView(text(b.optString("name"),18,INK,true));labels.addView(text(countCards(b)+" work items  ·  "+childCount(b.optString("id"))+" nested boards",13,MUTED,false));tile.setOnClickListener(v->openBoard(b.optString("id")));tile.setOnLongClickListener(v->{boardContext(b);return true;});}
     private void boardContext(JSONObject board){new AlertDialog.Builder(this).setTitle(board.optString("name")).setItems(new String[]{"Rename","Set Icon","Delete"},(d,choice)->{if(choice==0)renameBoard(board);else if(choice==1)boardContextIcon(board);else confirmDeleteBoard(board);}).show();}
-    private void refreshKeepingScroll(){int y=boardScroll==null?0:boardScroll.getScrollY();show();boardScroll.post(()->boardScroll.scrollTo(0,y));}
+    private void refreshKeepingScroll(){refreshAtScroll(boardScroll==null?0:boardScroll.getScrollY());}
+    private void refreshAtScroll(int y){show();boardScroll.post(()->boardScroll.scrollTo(0,y));}
     private void boardContextIcon(JSONObject board){BoardIconPicker.show(this,board.optString("boardIcon",MdiIcons.DEFAULT),boardIconColor(board),INK,MUTED,SURFACE,BORDER,ACCENT,(name,color)->{Object oldIcon=board.opt("boardIcon"),oldColor=board.opt("boardColor");put(board,"boardIcon",name);put(board,"boardColor",String.format(Locale.ROOT,"#%06X",color&0xffffff));if(!save()){if(oldIcon==null)board.remove("boardIcon");else put(board,"boardIcon",oldIcon);if(oldColor==null)board.remove("boardColor");else put(board,"boardColor",oldColor);}refreshKeepingScroll();});}
     private void renameBoard(JSONObject board){input("Rename board","Board name",board.optString("name"),name->{String before=board.optString("name");put(board,"name",name);if(!save())put(board,"name",before);refreshKeepingScroll();});}
     private int countCards(JSONObject b){int n=0;JSONArray a=array(b,"columns");for(int i=0;i<a.length();i++)n+=array(at(a,i),"cards").length();return n;}
@@ -261,13 +262,13 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         TextView buttonsToggle=action((b.optBoolean("boardButtonsCollapsed",true)?"▸":"▾")+"  Board buttons",()->{boolean before=b.optBoolean("boardButtonsCollapsed",true);put(b,"boardButtonsCollapsed",!before);if(!save())put(b,"boardButtonsCollapsed",before);refreshKeepingScroll();});buttonsToggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);buttonsToggle.setContentDescription((b.optBoolean("boardButtonsCollapsed",true)?"Expand":"Collapse")+" Board buttons");content.addView(buttonsToggle);
         if(!b.optBoolean("boardButtonsCollapsed",true)){LinearLayout buttons=vertical();content.addView(buttons);renderCustomButtons(buttons,b,"board",b);}
         JSONArray boards=array(data,"boards");
-        renderNestedBoards(b,boards);
+        nestedBoardsSection=renderNestedBoards(b,boards);
         dragBoardTargets=vertical();dragBoardTargets.setVisibility(View.GONE);content.addView(dragBoardTargets);TextView hint=text("DROP ON A BOARD TO MOVE",13,MUTED,true);pad(hint,10);dragBoardTargets.addView(hint);for(int i=0;i<boards.length();i++){JSONObject target=at(boards,i);if(target==b)continue;LinearLayout destination=new LinearLayout(this);destination.setGravity(Gravity.CENTER_VERTICAL);pad(destination,10);destination.setBackground(shape(SURFACE,BORDER));TextView icon=boardIcon(target,20);LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(34),dp(34));iconSize.rightMargin=dp(10);destination.addView(icon,iconSize);destination.addView(text(path(target),16,INK,true),new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);dragBoardTargets.addView(destination,p);dropBoards.put(destination,target);}
         LinearLayout columnHeader=new LinearLayout(this);columnHeader.setGravity(Gravity.CENTER_VERTICAL);TextView heading=text("Columns",18,INK,true);columnHeader.addView(heading,new LinearLayout.LayoutParams(0,-2,1));columnHeader.addView(action("Collapse all",()->collapseAllColumns(b)));content.addView(columnHeader);
         LinearLayout results=vertical();content.addView(results);WorkItemQuery query=boardQuery(b);String key="board:"+b.optString("id");new WorkItemQueryControls(this,controls,query,expandedQueries.contains(key),()->renderBoardColumns(b,results,query),open->{if(open)expandedQueries.add(key);else expandedQueries.remove(key);},INK,MUTED);renderBoardColumns(b,results,query);
         JSONArray cols=array(b,"columns");if(sharing==null||sharing.writable(b.optString("id")))button("+ Add column",()->input("Add column","Column name","",name->{cols.put(newColumn(name,palette[cols.length()%palette.length]));save();show();}));
     }
-    private void renderNestedBoards(JSONObject board,JSONArray boards){
+    private LinearLayout renderNestedBoards(JSONObject board,JSONArray boards){
         String boardId=board.optString("id");
         List<JSONObject> children=new ArrayList<>();
         for(int i=0;i<boards.length();i++){
@@ -301,16 +302,17 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
 
         android.content.SharedPreferences preferences=getSharedPreferences("nested_board_sections",MODE_PRIVATE);
         Runnable update=()->{
-            boolean collapsed=preferences.getBoolean(boardId,false);
+            boolean collapsed=preferences.getBoolean(boardId,true);
             body.setVisibility(collapsed?View.GONE:View.VISIBLE);
             chevron.setText(collapsed?"▸  ":"▾  ");
             header.setContentDescription((collapsed?"Expand":"Collapse")+" nested boards, "+children.size());
         };
         header.setOnClickListener(v->{
-            preferences.edit().putBoolean(boardId,!preferences.getBoolean(boardId,false)).apply();
+            preferences.edit().putBoolean(boardId,!preferences.getBoolean(boardId,true)).apply();
             update.run();
         });
         update.run();
+        return box;
     }
     private void collapseAllColumns(JSONObject board){
         JSONArray columns=array(board,"columns");ArrayList<JSONObject> changed=new ArrayList<>();ArrayList<Object> previous=new ArrayList<>();
@@ -547,9 +549,9 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         private final Rect scrollBounds = new Rect();
         private final int[] screenOrigin = new int[2];
         private ScrollView dragScroll;
-        private View boardTargets;
-        private ViewTreeObserver.OnPreDrawListener revealTargets;
-        private int boardTargetHeight;
+        private View boardTargets,hiddenNestedBoards;
+        private ViewTreeObserver.OnPreDrawListener settleDragLayout;
+        private int dragLayoutOffset;
         private long lastScrollFrame;
         private float scrollRemainder;
         private final Runnable pickup=this::pickUpCard;
@@ -569,7 +571,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         }
         private final Runnable scrollTick = this::scrollDrag;
         private float dragScrollSpeed() {
-            if (dragScroll == null || dragScroll != boardScroll || !held || !moved || revealTargets != null
+            if (dragScroll == null || dragScroll != boardScroll || !held || !moved || settleDragLayout != null
                     || !screenBounds(root,scrollBounds)) return 0f;
             return DragAutoScroll.speedFraction(y,scrollBounds.top,scrollBounds.bottom) * dp(1600);
         }
@@ -692,29 +694,38 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         }
         private void createGhost(){
             dragScroll = boardScroll;
-            if (dragBoardTargets != null && !dropBoards.isEmpty()) showBoardTargets();
+            adjustDragLayout();
             ghost=text(card.optString("title"),16,INK,true);pad(ghost,14);ghost.setBackground(shape(SURFACE,ACCENT));ghost.setElevation(dp(12));
             int width=Math.min(source.getWidth(),root.getWidth()-dp(32));
             ghost.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1,width),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(dp(100),View.MeasureSpec.AT_MOST));
             ghost.layout(0,0,ghost.getMeasuredWidth(),ghost.getMeasuredHeight());root.getOverlay().add(ghost);positionGhost();
         }
         private void positionGhost(){if(ghost==null)return;int[] loc=new int[2];root.getLocationOnScreen(loc);ghost.setTranslationX(x-loc[0]-ghost.getWidth()/2f);ghost.setTranslationY(y-loc[1]-ghost.getHeight()/2f);}
-        private void showBoardTargets() {
-            boardTargets = dragBoardTargets;
+        private void adjustDragLayout() {
+            hiddenNestedBoards = nestedBoardsSection;
+            boardTargets = dropBoards.isEmpty() ? null : dragBoardTargets;
+            if (hiddenNestedBoards == null && boardTargets == null) return;
             int scrollY = dragScroll.getScrollY();
-            revealTargets = () -> {
-                dragScroll.getViewTreeObserver().removeOnPreDrawListener(revealTargets);
-                revealTargets = null;
+            int hiddenHeight = 0;
+            if (hiddenNestedBoards != null) {
+                LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) hiddenNestedBoards.getLayoutParams();
+                hiddenHeight = hiddenNestedBoards.getHeight() + params.topMargin + params.bottomMargin;
+                hiddenNestedBoards.setVisibility(View.GONE);
+            }
+            final int removedHeight = hiddenHeight;
+            settleDragLayout = () -> {
+                dragScroll.getViewTreeObserver().removeOnPreDrawListener(settleDragLayout);
+                settleDragLayout = null;
                 if (dragScroll != boardScroll || !held) return true;
-                // The board target panel is inserted above the columns. Keep the dragged column in place.
-                boardTargetHeight = boardTargets.getHeight();
-                dragScroll.scrollTo(0,scrollY + boardTargetHeight);
+                // Preserve the column position when the panels above it change height.
+                dragLayoutOffset = (boardTargets == null ? 0 : boardTargets.getHeight()) - removedHeight;
+                dragScroll.scrollTo(0,scrollY + dragLayoutOffset);
                 updateTarget();
                 scheduleDragScroll();
                 return true;
             };
-            dragScroll.getViewTreeObserver().addOnPreDrawListener(revealTargets);
-            boardTargets.setVisibility(View.VISIBLE);
+            dragScroll.getViewTreeObserver().addOnPreDrawListener(settleDragLayout);
+            if (boardTargets != null) boardTargets.setVisibility(View.VISIBLE);
         }
         private boolean screenBounds(View view, Rect bounds) {
             if (!view.isShown() || !view.getGlobalVisibleRect(bounds)) return false;
@@ -727,6 +738,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             ColumnDrop column = dropColumns.get(highlight);
             JSONObject destination = column == null ? null : column.destination().apply(board);
             JSONObject otherBoard = dropBoards.get(highlight);
+            int restoredScroll = dragScroll.getScrollY() - dragLayoutOffset;
             cleanup();
             if (!preferenceWritable(board.optString("id")) || preferenceBoard(board.optString("id")) != board) return;
             if (otherBoard != null) {
@@ -737,7 +749,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                 Toast.makeText(MainActivity.this,hint,Toast.LENGTH_SHORT).show();
             } else if (destination != from && transferCard(from,destination,card)) {
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-                refreshKeepingScroll();
+                refreshAtScroll(restoredScroll);
             }
         }
         private void highlightTarget(View target, boolean active) {
@@ -774,16 +786,26 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             swipeIndicator.setVisibility(View.INVISIBLE);
             if (dragScroll != null) {
                 dragScroll.removeCallbacks(scrollTick);
-                if (revealTargets != null) dragScroll.getViewTreeObserver().removeOnPreDrawListener(revealTargets);
-                revealTargets = null;
-                if (boardTargets != null) {
-                    boardTargets.setVisibility(View.GONE);
-                    dragScroll.scrollBy(0,-boardTargetHeight);
+                if (settleDragLayout != null) dragScroll.getViewTreeObserver().removeOnPreDrawListener(settleDragLayout);
+                settleDragLayout = null;
+                if (boardTargets != null) boardTargets.setVisibility(View.GONE);
+                if (hiddenNestedBoards != null) hiddenNestedBoards.setVisibility(View.VISIBLE);
+                if (dragLayoutOffset != 0) {
+                    ScrollView scroll = dragScroll;
+                    int restoredScroll = scroll.getScrollY() - dragLayoutOffset;
+                    scroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+                        @Override public boolean onPreDraw() {
+                            scroll.getViewTreeObserver().removeOnPreDrawListener(this);
+                            if (scroll == boardScroll) scroll.scrollTo(0,restoredScroll);
+                            return true;
+                        }
+                    });
                 }
             }
             dragScroll = null;
             boardTargets = null;
-            boardTargetHeight = 0;
+            hiddenNestedBoards = null;
+            dragLayoutOffset = 0;
             scrollScheduled = false;
             highlightTarget(highlight,false);highlight=null;
             if(ghost!=null){root.getOverlay().remove(ghost);ghost=null;}held=false;
