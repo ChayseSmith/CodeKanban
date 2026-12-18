@@ -351,7 +351,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         head.setOnClickListener(v->{boolean was=c.optBoolean("collapsed"),next=!was;put(c,"collapsed",next);if(!save()){put(c,"collapsed",was);return;}body.setVisibility(next?View.GONE:View.VISIBLE);toggle.setText(next?"▸  ":"▾  ");head.setContentDescription((next?"Expand ":"Collapse ")+c.optString("name"));});
         renderTagChips(body,c);
         renderCustomButtons(body,b,"column",c);
-        for(WorkItemQuery.Row match:matches){JSONObject card=match.card;LinearLayout cardView=boardCard(b,c,card);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(7);body.addView(swipeableCard(cardView,b,c,card,!boardQuery(b).active()),p);cardViews.put(card.optString("id"),cardView);}
+        for(WorkItemQuery.Row match:matches){JSONObject card=match.card;LinearLayout cardView=boardCard(b,c,card);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(7);body.addView(swipeableCard(cardView,b,c,card),p);cardViews.put(card.optString("id"),cardView);}
     }
     private void newWorkItem(String boardId, String columnId) {
         JSONObject board = find(array(data, "boards"), boardId);
@@ -521,7 +521,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         else applyBoardMove(source,destination,card,false);
     }
     private void applyBoardMove(JSONObject source,JSONObject destination,JSONObject card,boolean root){JSONObject previous=data;try{JSONObject draft=new JSONObject(data.toString());JSONObject from=find(array(draft,"boards"),source.optString("id")),to=find(array(draft,"boards"),destination.optString("id"));if(from==null||to==null)throw new JSONException("Board no longer exists.");WorkItemRelations.moveFamily(from,to,card.optString("id"),root);data=draft;if(!save()){data=previous;return;}show();Toast.makeText(this,"Moved to "+path(find(array(data,"boards"),destination.optString("id"))),Toast.LENGTH_SHORT).show();}catch(JSONException e){data=previous;error("Could not move work item",e.getMessage());}}
-    private View swipeableCard(View cardView,JSONObject board,JSONObject column,JSONObject card,boolean allowDrag){
+    private View swipeableCard(View cardView,JSONObject board,JSONObject column,JSONObject card){
         FrameLayout wrapper=new FrameLayout(this);
         TextView indicator=text("",14,ACCENT,true);
         indicator.setMaxLines(3);
@@ -531,7 +531,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         indicator.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         wrapper.addView(indicator,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER_VERTICAL));
         wrapper.addView(cardView,new FrameLayout.LayoutParams(-1,-2));
-        cardView.setOnTouchListener(new CardTouch(board,column,card,indicator,allowDrag));
+        cardView.setOnTouchListener(new CardTouch(board,column,card,indicator));
         return wrapper;
     }
 
@@ -543,7 +543,6 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         private final int dragSlop = Math.max(2 * slop, dp(18));
         private final TextView swipeIndicator;
         private String previewTrigger;
-        private final boolean allowDrag;
         private View source,highlight; private TextView ghost;
         private boolean held,moved,cancelled,scrollScheduled,swiping,swipeReady; private float downX,downY,holdX,holdY,x,y; private long touchStartedAt;
         private final Rect scrollBounds = new Rect();
@@ -599,9 +598,9 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             scrollScheduled = true;
             dragScroll.postOnAnimation(scrollTick);
         }
-        CardTouch(JSONObject board,JSONObject from,JSONObject card,TextView swipeIndicator,boolean allowDrag){
+        CardTouch(JSONObject board,JSONObject from,JSONObject card,TextView swipeIndicator){
             this.board=board;this.from=from;this.card=card;
-            this.swipeIndicator=swipeIndicator;this.allowDrag=allowDrag;
+            this.swipeIndicator=swipeIndicator;
         }
         @Override public boolean onTouch(View view,android.view.MotionEvent event){
             switch(event.getActionMasked()){
@@ -615,7 +614,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                     if (held) {
                         if (!moved && Math.hypot(x-holdX,y-holdY)>dragSlop) {
                             moved=true;
-                            if (allowDrag && preferenceWritable(board.optString("id"))) createGhost();
+                            if (preferenceWritable(board.optString("id"))) createGhost();
                         }
                         if (ghost != null) {positionGhost();updateTarget();scheduleDragScroll();}
                         return true;
@@ -1108,7 +1107,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         LinearLayout card = boardCard(row.board,row.column,row.card);
         LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-1,-2);
         margin.bottomMargin = dp(7);
-        parent.addView(swipeableCard(card,row.board,row.column,row.card,true),margin);
+        parent.addView(swipeableCard(card,row.board,row.column,row.card),margin);
     }
     private void backupView(){if(ViewAs.active()){empty("Backup folders are specific to each phone and cannot be viewed or configured remotely. Return to your own account to manage this phone’s backups.");return;}
         String tree=getPreferences(MODE_PRIVATE).getString("backupTree","");

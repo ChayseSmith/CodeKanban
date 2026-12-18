@@ -161,7 +161,7 @@ Search is case-insensitive, checks every supported field and requires every whit
 
 Sort by any supported field in ascending or descending order, or use Board order. Numeric fields sort numerically; text uses natural, case/accent-insensitive ordering, missing values remain last in either direction and ties retain their original order. Sorting changes the view only, not saved card ordering.
 
-On boards, active search or filters hide columns without matching work items. Sorting alone preserves empty columns. Clear filters restores the complete board. Card dragging is disabled while search, filters or sorting are active, matching the extension; context-menu actions remain available. Following a parent/child link clears the board query to reveal its target. Controls remain usable on read-only shared boards and query state stays local to the current view.
+On boards, active search or filters hide columns without matching work items. Sorting alone preserves empty columns. Clear filters restores the complete board. You can drag work items between visible columns while search, filters or sorting are active. Use the work item’s Move to column action for a destination hidden by the current filters. Following a parent/child link clears the board query to reveal its target. Controls remain usable on read-only shared boards and query state stays local to the current view.
 
 `android/tests/WorkItemQueryTest.java` checks 150 reference results generated directly from the checked-in extension query implementation, plus native field/date mappings and empty-column behavior. Regenerate the fixture with `node android/tests/generate-query-parity.cjs` after installing the extension's dependencies. This does not modify the extension.
 
