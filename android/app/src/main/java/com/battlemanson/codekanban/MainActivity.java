@@ -232,10 +232,10 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private void button(LinearLayout parent,String s,Runnable r){TextView b=action(s,r);b.setTextColor(dark?Color.rgb(26,20,69):Color.WHITE);b.setBackground(shape(ACCENT,0));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(10);parent.addView(b,p);}
     private void empty(String s){empty(content,s);}
     private void empty(LinearLayout parent,String s){TextView t=text(s,15,MUTED,false);pad(t,16);parent.addView(t);}
-    private void boards(){if(ViewAs.guest()){button("Sign up to sync this profile",()->unsignedAccount(true));}button("+ Create board",()->newBoard(""));JSONArray boards=array(data,"boards");int count=0;for(int i=0;i<boards.length();i++){JSONObject b=at(boards,i);if(!b.optString("parent").isEmpty())continue;boardTile(b);count++;}if(count==0)empty("Create your first board to start organizing work.");}
+    private void boards(){if(ViewAs.guest()){button("Sign up to sync this profile",()->unsignedAccount(true));}button("+ Create board",()->newBoard(""));JSONArray boards=array(data,"boards");int count=0;for(int i=0;i<boards.length();i++){JSONObject b=at(boards,i);if(!b.optString("parent").isEmpty())continue;boardTile(content,b);count++;}if(count==0)empty("Create your first board to start organizing work.");}
     private int boardIconColor(JSONObject board){try{return Color.parseColor(board.optString("boardColor","#8B80FF"));}catch(Exception e){return Color.parseColor("#8B80FF");}}
     private TextView boardIcon(JSONObject board,int size){int color=boardIconColor(board);TextView icon=text("▦",size,color,true);try{MdiIcons library=MdiIcons.load(this);MdiIcons.Icon selected=library.get(board.optString("boardIcon",MdiIcons.DEFAULT));if(selected!=null){icon.setTypeface(library.font);icon.setText(selected.glyph());}}catch(Exception e){android.util.Log.e("CodeKanban","Unable to load board icons",e);}icon.setGravity(Gravity.CENTER);icon.setIncludeFontPadding(false);icon.setBackground(shape(BoardIconPicker.iconBackdrop(color),0));icon.setContentDescription("Board icon");return icon;}
-    private void boardTile(JSONObject b){LinearLayout tile=tile(),row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);tile.addView(row);TextView icon=boardIcon(b,26);LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(44),dp(44));iconSize.rightMargin=dp(12);row.addView(icon,iconSize);LinearLayout labels=vertical();row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));labels.addView(text(b.optString("name"),18,INK,true));labels.addView(text(countCards(b)+" work items  ·  "+childCount(b.optString("id"))+" nested boards",13,MUTED,false));tile.setOnClickListener(v->openBoard(b.optString("id")));tile.setOnLongClickListener(v->{boardContext(b);return true;});}
+    private void boardTile(LinearLayout parent,JSONObject b){LinearLayout tile=tile(parent),row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);tile.addView(row);TextView icon=boardIcon(b,26);LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(44),dp(44));iconSize.rightMargin=dp(12);row.addView(icon,iconSize);LinearLayout labels=vertical();row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));labels.addView(text(b.optString("name"),18,INK,true));labels.addView(text(countCards(b)+" work items  ·  "+childCount(b.optString("id"))+" nested boards",13,MUTED,false));tile.setOnClickListener(v->openBoard(b.optString("id")));tile.setOnLongClickListener(v->{boardContext(b);return true;});}
     private void boardContext(JSONObject board){new AlertDialog.Builder(this).setTitle(board.optString("name")).setItems(new String[]{"Rename","Set Icon","Delete"},(d,choice)->{if(choice==0)renameBoard(board);else if(choice==1)boardContextIcon(board);else confirmDeleteBoard(board);}).show();}
     private void refreshKeepingScroll(){int y=boardScroll==null?0:boardScroll.getScrollY();show();boardScroll.post(()->boardScroll.scrollTo(0,y));}
     private void boardContextIcon(JSONObject board){BoardIconPicker.show(this,board.optString("boardIcon",MdiIcons.DEFAULT),boardIconColor(board),INK,MUTED,SURFACE,BORDER,ACCENT,(name,color)->{Object oldIcon=board.opt("boardIcon"),oldColor=board.opt("boardColor");put(board,"boardIcon",name);put(board,"boardColor",String.format(Locale.ROOT,"#%06X",color&0xffffff));if(!save()){if(oldIcon==null)board.remove("boardIcon");else put(board,"boardIcon",oldIcon);if(oldColor==null)board.remove("boardColor");else put(board,"boardColor",oldColor);}refreshKeepingScroll();});}
@@ -254,17 +254,63 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         }catch(JSONException e){error("Invalid default template",e.getMessage());}}
     private void error(String title,String message){new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show();}
     private JSONObject newColumn(String name,String color){return put(put(put(put(obj(),"id",id()),"name",name),"color",color),"cards",arr());}
-    private void boardView(){dropColumns.clear();dropBoards.clear();cardViews.clear();JSONObject b=board();if(b==null){current="";show();return;}String bid=current;
-        LinearLayout row=new LinearLayout(this);row.addView(action("‹ Back",()->{if(b.optString("parent").isEmpty()){current="";show();}else openBoard(b.optString("parent"));}));row.addView(action("+ Nested board",()->newBoard(bid)));row.addView(action("⋮",()->boardMenu(b)));content.addView(row);
+    private void boardView(){dropColumns.clear();dropBoards.clear();cardViews.clear();JSONObject b=board();if(b==null){current="";show();return;}
+        LinearLayout row=new LinearLayout(this);row.addView(action("‹ Back",()->{if(b.optString("parent").isEmpty()){current="";show();}else openBoard(b.optString("parent"));}));row.addView(action("⋮",()->boardMenu(b)));content.addView(row);
         renderTagChips(content,b);
         if(canTag(b,ResourceTags.Scope.BOARD))content.addView(action("Manage board tags",()->chooseTags(b,null,b,ResourceTags.Scope.BOARD)));
         TextView buttonsToggle=action((b.optBoolean("boardButtonsCollapsed",true)?"▸":"▾")+"  Board buttons",()->{boolean before=b.optBoolean("boardButtonsCollapsed",true);put(b,"boardButtonsCollapsed",!before);if(!save())put(b,"boardButtonsCollapsed",before);refreshKeepingScroll();});buttonsToggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);buttonsToggle.setContentDescription((b.optBoolean("boardButtonsCollapsed",true)?"Expand":"Collapse")+" Board buttons");content.addView(buttonsToggle);
         if(!b.optBoolean("boardButtonsCollapsed",true)){LinearLayout controls=vertical();content.addView(controls);renderCustomButtons(controls,b,"board",b);}
-        JSONArray boards=array(data,"boards");boolean children=false;for(int i=0;i<boards.length();i++){JSONObject child=at(boards,i);if(bid.equals(child.optString("parent"))){if(!children)section("Nested boards");children=true;boardTile(child);}}
+        JSONArray boards=array(data,"boards");
+        renderNestedBoards(b,boards);
         dragBoardTargets=vertical();dragBoardTargets.setVisibility(View.GONE);content.addView(dragBoardTargets);TextView hint=text("DROP ON A BOARD TO MOVE",13,MUTED,true);pad(hint,10);dragBoardTargets.addView(hint);for(int i=0;i<boards.length();i++){JSONObject target=at(boards,i);if(target==b)continue;LinearLayout destination=new LinearLayout(this);destination.setGravity(Gravity.CENTER_VERTICAL);pad(destination,10);destination.setBackground(shape(SURFACE,BORDER));TextView icon=boardIcon(target,20);LinearLayout.LayoutParams iconSize=new LinearLayout.LayoutParams(dp(34),dp(34));iconSize.rightMargin=dp(10);destination.addView(icon,iconSize);destination.addView(text(path(target),16,INK,true),new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(8);dragBoardTargets.addView(destination,p);dropBoards.put(destination,target);}
         LinearLayout columnHeader=new LinearLayout(this);columnHeader.setGravity(Gravity.CENTER_VERTICAL);TextView heading=text("Columns",18,INK,true);columnHeader.addView(heading,new LinearLayout.LayoutParams(0,-2,1));columnHeader.addView(action("Collapse all",()->collapseAllColumns(b)));content.addView(columnHeader);
         LinearLayout results=vertical();content.addView(results);WorkItemQuery query=boardQuery(b);String key="board:"+b.optString("id");LinearLayout controls=vertical();content.addView(controls,1);new WorkItemQueryControls(this,controls,query,expandedQueries.contains(key),()->renderBoardColumns(b,results,query),open->{if(open)expandedQueries.add(key);else expandedQueries.remove(key);},INK,MUTED);renderBoardColumns(b,results,query);
         JSONArray cols=array(b,"columns");if(sharing==null||sharing.writable(b.optString("id")))button("+ Add column",()->input("Add column","Column name","",name->{cols.put(newColumn(name,palette[cols.length()%palette.length]));save();show();}));
+    }
+    private void renderNestedBoards(JSONObject board,JSONArray boards){
+        String boardId=board.optString("id");
+        List<JSONObject> children=new ArrayList<>();
+        for(int i=0;i<boards.length();i++){
+            JSONObject child=at(boards,i);
+            if(boardId.equals(child.optString("parent")))children.add(child);
+        }
+
+        LinearLayout box=tile();
+        int color=boardIconColor(board);
+        box.setBackground(roundedAccentBackground(color,false));
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setMinimumHeight(dp(48));
+        box.addView(header);
+        TextView chevron=text("",20,INK,true);
+        header.addView(chevron);
+        header.addView(text("●  ",20,color,true));
+        header.addView(text("Nested boards  "+children.size(),17,INK,true),new LinearLayout.LayoutParams(0,-2,1));
+        if(!board.has("_shared")||(sharing!=null&&sharing.owner(boardId))){
+            TextView add=action("+",()->newBoard(boardId));
+            add.setMinWidth(dp(48));
+            add.setMinHeight(dp(48));
+            add.setContentDescription("New nested board");
+            header.addView(add);
+        }
+
+        LinearLayout body=vertical();
+        box.addView(body);
+        for(JSONObject child:children)boardTile(body,child);
+        if(children.isEmpty())empty(body,"No nested boards yet.");
+
+        android.content.SharedPreferences preferences=getSharedPreferences("nested_board_sections",MODE_PRIVATE);
+        Runnable update=()->{
+            boolean collapsed=preferences.getBoolean(boardId,false);
+            body.setVisibility(collapsed?View.GONE:View.VISIBLE);
+            chevron.setText(collapsed?"▸  ":"▾  ");
+            header.setContentDescription((collapsed?"Expand":"Collapse")+" nested boards, "+children.size());
+        };
+        header.setOnClickListener(v->{
+            preferences.edit().putBoolean(boardId,!preferences.getBoolean(boardId,false)).apply();
+            update.run();
+        });
+        update.run();
     }
     private void collapseAllColumns(JSONObject board){
         JSONArray columns=array(board,"columns");ArrayList<JSONObject> changed=new ArrayList<>();ArrayList<Object> previous=new ArrayList<>();
