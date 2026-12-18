@@ -42,7 +42,9 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          stage='Validate release settings'
+          trap 'printf "::error title=Android release failed::%s (exit %s)\n" "$stage" "$?"' ERR
           if [[ ! "${ANDROID_VERSION_BASE:-}" =~ ^[0-9]+$ ]]; then
             echo 'Set the repository variable ANDROID_VERSION_BASE to a non-negative integer at least as large as your installed APK version code.' >&2
             exit 1
@@ -53,6 +55,7 @@ jobs:
           version=$((10#$ANDROID_VERSION_BASE + 10#$GITHUB_RUN_NUMBER))
           if (( version < 1 || version > 2100000000 )); then echo 'Android version code is out of range.' >&2; exit 1; fi
           echo "VERSION_CODE=$version" >> "$GITHUB_ENV"
+          stage='Prepare signing key'
           keystore="$RUNNER_TEMP/code-kanban-signing.keystore"
           trap 'rm -f "$keystore"' EXIT
           umask 077
@@ -60,13 +63,23 @@ jobs:
           test -s "$keystore"
           chmod +x android/gradlew
           update_url="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/update.json"
+          stage='Assemble release APK'
           (cd android && ./gradlew --no-daemon :app:assembleRelease "-PkanbanVersionCode=$version" "-PkanbanUpdateUrl=$update_url" "-PkanbanReleaseChannel=$RELEASE_CHANNEL" "-PkanbanDefaultBranch=$DEFAULT_BRANCH")
-          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          test -x "$build_tools/zipalign"
-          test -x "$build_tools/apksigner"
+          stage='Locate Android APK signing tools'
+          build_tools=''
+          while IFS= read -r candidate; do
+            if [[ -x "$candidate/zipalign" && -x "$candidate/apksigner" ]]; then
+              build_tools="$candidate"
+              break
+            fi
+          done < <(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -Vr)
+          test -n "$build_tools"
+          stage='Align release APK'
           mkdir -p release-output
           "$build_tools/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk release-output/code-kanban.apk
+          stage='Sign release APK'
           "$build_tools/apksigner" sign --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD release-output/code-kanban.apk
+          stage='Verify release APK signature'
           "$build_tools/apksigner" verify --verbose --print-certs release-output/code-kanban.apk
       - name: Create release metadata
         shell: bash

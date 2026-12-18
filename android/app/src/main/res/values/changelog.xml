@@ -5,6 +5,7 @@
     <!-- Use the date of the source changes. Include the build number once a build has been published. -->
     <string name="changelog_entries">
         <annotation changelog="date"><b>December 18, 2026</b></annotation>\n\n
+        <b>Latest change</b> · The Android release build now reports which build or signing stage fails and uses the newest installed tools that can align and sign an APK.\n\n
         <b>Latest change</b> · Automations can test whether User preference is set or compare its value. Formula conditions can reference work items, boards, columns, child tasks and child work items, and use lists and logical comparisons.\n\n
         <annotation changelog="date"><b>December 17, 2026</b></annotation>\n\n
         <b>Build 1000072</b> · Work items can be dragged between visible columns while search, filters or sorting are active.\n\n
