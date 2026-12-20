@@ -9,7 +9,45 @@ public final class UserPreferenceTest {
     static UserPreference.Result finish(UserPreference.Session session,List<String> order)throws Exception{return finish(session,order,null);}
     static UserPreference.Result finish(UserPreference.Session session,List<String> order,JSONArray pairs)throws Exception{int limit=0;UserPreference.Result result;while(!(result=session.next()).complete()){check(limit++<1000,"Comparison did not terminate");if(pairs!=null)pairs.put(new JSONArray().put(result.a.id).put(result.b.id));session.choose(order.indexOf(result.a.id)<order.indexOf(result.b.id));}return result;}
     static JSONObject board()throws Exception{return new JSONObject().put("id","board").put("columns",new JSONArray().put(new JSONObject().put("id","column").put("name","To Do").put("cards",new JSONArray().put(new JSONObject().put("id","A").put("title","A").put("userPreference",4)).put(new JSONObject().put("id","B").put("title","B").put("userPreference",1)))).put(new JSONObject().put("id","other").put("name","Done").put("cards",new JSONArray().put(new JSONObject().put("id","C").put("title","C").put("userPreference",9)))));}
+    static void flexibleMerges() throws Exception {
+        UserPreference.Session session=UserPreference.Session.mergeSession("board","",items("A","B","C","D"));
+        PreferenceMerge.Step first=session.next().step;
+        check(first.merged().isEmpty(),"Each merge starts with an empty output");
+        session.pick(first.left().get(0).token);
+        check(session.next().step.confirmRemaining(),"A depleted branch asks before retaining the other branch");
+        session=UserPreference.Session.read(session.json());
+        check(session.next().step.confirmRemaining(),"A pending confirmation survives resume");
+        session.pick(PreferenceMerge.KEEP);
+        session.pick(session.next().step.left().get(0).token);
+        session.pick(PreferenceMerge.KEEP);
+
+        PreferenceMerge.Step finalMerge=session.next().step;
+        check(finalMerge.left().size()==2&&finalMerge.right().size()==2,"Final merge has two full sublists");
+        session.pick(finalMerge.left().get(1).token);
+        check(session.next().step.merged().get(0).id.equals("B"),"Any item can be picked before the head");
+        session.pick(session.next().step.left().get(0).token);
+        session.pick(PreferenceMerge.MANUAL);
+        PreferenceMerge.Step manual=session.next().step;
+        check(!manual.confirmRemaining()&&manual.right().size()==2,"Manual choice keeps the remaining entries selectable");
+        session.pick(manual.right().get(1).token);
+        session=UserPreference.Session.read(session.json());
+        check(session.next().step.merged().get(2).id.equals("D"),"A choice from the remainder survives resume");
+        session.pick(session.next().step.right().get(0).token);
+        check(new ArrayList<>(session.next().ranks.keySet()).equals(Arrays.asList("B","A","D","C")),
+                "Explicit choices determine the written order");
+        session.back();
+        check(!session.next().complete()&&session.next().step.right().size()==1,"Back undoes the last placement");
+
+        UserPreference.Session append=UserPreference.Session.read(session.json());
+        append.back();
+        append.back();
+        append.pick(PreferenceMerge.KEEP);
+        check(new ArrayList<>(append.next().ranks.keySet()).equals(Arrays.asList("B","A","C","D")),
+                "Keep appends the remaining list as shown");
+    }
+
     public static void main(String[] args)throws Exception{
+        flexibleMerges();
         JSONArray cases=new JSONObject(Files.readString(Path.of("android/tests/preference-parity.json"))).getJSONArray("cases");for(int i=0;i<cases.length();i++){JSONObject test=cases.getJSONObject(i);UserPreference.Session session=new UserPreference.Session("board","column",fixture(test.getJSONArray("items")));JSONArray added=test.getJSONArray("additions");for(int j=0;j<added.length();j++)session.additions.add(fixture(added.getJSONArray(j)));List<String> order=new ArrayList<>();JSONArray preferred=test.getJSONArray("order");for(int j=0;j<preferred.length();j++)order.add(preferred.getString(j));JSONArray pairs=new JSONArray();JSONObject ranks=new JSONObject(finish(session,order,pairs).ranks);check(pairs.toString().equals(test.getJSONArray("pairs").toString()),test.getString("name")+": comparison pairs differ from VS Code");check(CloudRecords.canonical(ranks).equals(CloudRecords.canonical(test.getJSONObject("expected"))),test.getString("name")+" expected "+test.getJSONObject("expected")+" got "+ranks);}
         UserPreference.Session session=new UserPreference.Session("board","",items("A","B","C","D"));UserPreference.Result first=session.next();String a=first.a.id,b=first.b.id;session.choose(true);UserPreference.Result interrupted=session.next();String nextA=interrupted.a.id,nextB=interrupted.b.id;
         session=UserPreference.Session.read(session.json());check(session.next().a.id.equals(nextA)&&session.next().b.id.equals(nextB),"Serialized sessions must resume the same pending pair");session.back();check(session.next().a.id.equals(a)&&session.next().b.id.equals(b),"Back must restore the first pair");session.choose(true);

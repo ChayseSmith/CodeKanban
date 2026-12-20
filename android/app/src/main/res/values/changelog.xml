@@ -4,9 +4,11 @@
     <string name="changelog_title">Changelog · Build %1$d</string>
     <!-- Use the date of the source changes. Include the build number once a build has been published. -->
     <string name="changelog_entries">
+        <annotation changelog="date"><b>December 20, 2026</b></annotation>\n\n
+        <b>Latest change</b> · User preference ranking shows the merged order above two lists. Pick any item from either list and choose whether to keep or manually order the rest when one list runs out.\n\n
         <annotation changelog="date"><b>December 18, 2026</b></annotation>\n\n
-        <b>Latest change</b> · Search and filter work items by tags on boards and in All Work. All Work can include only the selected parent boards and their descendants. Set a default board sort and direction in Settings and override them on individual boards.\n\n
-        <b>Latest change</b> · Reorder automations by dragging their handles or using Move to top and Move to bottom. Set an automation color for swipe previews and buttons, which use their first matching enabled automation in list order.\n\n
+        <b>Build 1000076</b> · Search and filter work items by tags on boards and in All Work. All Work can include only the selected parent boards and their descendants. Set a default board sort and direction in Settings and override them on individual boards.\n\n
+        <b>Build 1000075</b> · Reorder automations by dragging their handles or using Move to top and Move to bottom. Set an automation color for swipe previews and buttons, which use their first matching enabled automation in list order.\n\n
         <b>Build 1000074</b> · The Android release build now reports which build or signing stage fails and uses the newest installed tools that can align and sign an APK.\n\n
         <b>Build 1000074</b> · Automations can test whether User preference is set or compare its value. Formula conditions can reference work items, boards, columns, child tasks and child work items, and use lists and logical comparisons.\n\n
         <annotation changelog="date"><b>December 17, 2026</b></annotation>\n\n
