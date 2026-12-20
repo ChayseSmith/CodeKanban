@@ -241,6 +241,33 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private void refreshKeepingScroll(){refreshAtScroll(boardScroll==null?0:boardScroll.getScrollY());}
     private void refreshAtScroll(int y){show();boardScroll.post(()->boardScroll.scrollTo(0,y));}
     private void boardContextIcon(JSONObject board){BoardIconPicker.show(this,board.optString("boardIcon",MdiIcons.DEFAULT),boardIconColor(board),INK,MUTED,SURFACE,BORDER,ACCENT,(name,color)->{Object oldIcon=board.opt("boardIcon"),oldColor=board.opt("boardColor");put(board,"boardIcon",name);put(board,"boardColor",String.format(Locale.ROOT,"#%06X",color&0xffffff));if(!save()){if(oldIcon==null)board.remove("boardIcon");else put(board,"boardIcon",oldIcon);if(oldColor==null)board.remove("boardColor");else put(board,"boardColor",oldColor);}refreshKeepingScroll();});}
+    private void editBoardDescription(JSONObject board){
+        String boardId=board.optString("id");
+        LinearLayout form=vertical();
+        pad(form,16);
+        EditText input=field(form,"Description",board.optString("description",""),true);
+        input.setMinLines(3);
+        AlertDialog editor=new AlertDialog.Builder(this).setTitle("Board description")
+                .setView(form).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+        editor.setOnShowListener(d->editor.getButton(-1).setOnClickListener(v->{
+            JSONObject live=find(array(data,"boards"),boardId);
+            if(live==null||live.has("_shared")&&(sharing==null||!sharing.owner(boardId))){
+                input.setError("Board settings are no longer editable.");
+                return;
+            }
+            String description=input.getText().toString().trim();
+            if(description.equals(live.optString("description",""))){editor.dismiss();return;}
+            Object previous=live.opt("description");
+            if(description.isEmpty())live.remove("description");else put(live,"description",description);
+            if(!save()){
+                if(previous==null)live.remove("description");else put(live,"description",previous);
+                return;
+            }
+            editor.dismiss();
+            refreshKeepingScroll();
+        }));
+        editor.show();
+    }
     private void renameBoard(JSONObject board){input("Rename board","Board name",board.optString("name"),name->{String before=board.optString("name");put(board,"name",name);if(!save())put(board,"name",before);refreshKeepingScroll();});}
     private int countCards(JSONObject b){int n=0;JSONArray a=array(b,"columns");for(int i=0;i<a.length();i++)n+=array(at(a,i),"cards").length();return n;}
     private int childCount(String parent){int n=0;JSONArray a=array(data,"boards");for(int i=0;i<a.length();i++)if(parent.equals(at(a,i).optString("parent")))n++;return n;}
@@ -258,6 +285,12 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     private JSONObject newColumn(String name,String color){return put(put(put(put(obj(),"id",id()),"name",name),"color",color),"cards",arr());}
     private void boardView(){dropColumns.clear();dropBoards.clear();cardViews.clear();JSONObject b=board();if(b==null){current="";show();return;}
         LinearLayout row=new LinearLayout(this);row.addView(action("‹ Back",()->{if(b.optString("parent").isEmpty()){current="";show();}else openBoard(b.optString("parent"));}));row.addView(action("⋮",()->boardMenu(b)));content.addView(row);
+        String description=b.optString("description","");
+        if(!description.trim().isEmpty()){
+            TextView summary=text(description,15,INK,false);
+            summary.setPadding(dp(12),0,dp(12),dp(8));
+            content.addView(summary);
+        }
         renderTagChips(content,b);
         LinearLayout controls=vertical();content.addView(controls);
         TextView buttonsToggle=action((b.optBoolean("boardButtonsCollapsed",true)?"▸":"▾")+"  Board buttons",()->{boolean before=b.optBoolean("boardButtonsCollapsed",true);put(b,"boardButtonsCollapsed",!before);if(!save())put(b,"boardButtonsCollapsed",before);refreshKeepingScroll();});buttonsToggle.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);buttonsToggle.setContentDescription((b.optBoolean("boardButtonsCollapsed",true)?"Expand":"Collapse")+" Board buttons");content.addView(buttonsToggle);
@@ -326,7 +359,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     @Override public boolean preferenceWritable(String id){if(ViewAs.active()&&!ViewAs.guest()&&(cloudSync==null||!cloudSync.linked()))return false;return sharing==null||sharing.writable(id);}
     @Override public boolean preferenceSave(UserPreference.Session session,String snapshot,Map<String,Long> ranks){JSONObject previous=data;try{JSONObject board=preferenceBoard(session.boardId);if(board==null||!preferenceWritable(session.boardId))throw new JSONException("Board unavailable or write access was removed. Your choices are retained.");if(cloudSync!=null&&cloudSync.incoming(board)||sharing!=null&&sharing.incoming(board)||!snapshot.equals(CloudRecords.canonical(board)))throw new JSONException("The board changed during comparison. Pause, then resume User preference to include the latest changes.");JSONObject draft=BoardTemplate.copy(data),target=find(array(draft,"boards"),session.boardId);UserPreference.apply(target,session.columnId,ranks);data=draft;if(!save()){data=previous;return false;}refreshKeepingScroll();return true;}catch(Exception error){data=previous;error("Could not save user preference",error.getMessage());return false;}}
     private void clearUserPreference(String boardId,String columnId){new AlertDialog.Builder(this).setTitle("Clear user preference?").setMessage(columnId.isEmpty()?"Reset preference ranks to zero for all active work items on this board?":"Reset preference ranks to zero for active work items in this column?").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,w)->{try{JSONObject board=preferenceBoard(boardId);if(board==null)throw new JSONException("Board no longer exists.");List<UserPreference.Item> items=UserPreference.items(board,columnId);Map<String,Long> ranks=new LinkedHashMap<>();for(UserPreference.Item item:items)ranks.put(item.id,0L);if(preferenceSave(new UserPreference.Session(boardId,columnId,items),CloudRecords.canonical(board),ranks)){new PreferenceProgress(this).discard(boardId,columnId);Toast.makeText(this,"User preference cleared",Toast.LENGTH_SHORT).show();}}catch(Exception error){error("Could not clear user preference",error.getMessage());}}).show();}
-    private void boardMenu(JSONObject b){String bid=b.optString("id");boolean owner=!b.has("_shared")||sharing.owner(bid);ArrayList<String> options=new ArrayList<>();ArrayList<Runnable> actions=new ArrayList<>();if(owner){options.addAll(Arrays.asList("Rename board","Set Icon","Apply default layout","Use columns as default"));actions.add(()->renameBoard(b));actions.add(()->boardContextIcon(b));actions.add(()->checkDefault(b,true));actions.add(()->useBoardAsDefault(b));}if(canTag(b,ResourceTags.Scope.BOARD)){options.add("Manage board tags");actions.add(()->chooseTags(b,null,b,ResourceTags.Scope.BOARD));}options.add("Archive");actions.add(()->showArchive(b));options.add("Board permissions");actions.add(()->boardPermissions(b));if(preferenceWritable(bid)){options.add("User preference");actions.add(()->preferenceRanking.start(bid,""));options.add("Clear user preference");actions.add(()->clearUserPreference(bid,""));}if(owner){options.add("Delete board");actions.add(()->confirmDeleteBoard(b));}new AlertDialog.Builder(this).setTitle(b.optString("name")).setItems(options.toArray(new String[0]),(d,w)->actions.get(w).run()).show();}
+    private void boardMenu(JSONObject b){String bid=b.optString("id");boolean owner=!b.has("_shared")||sharing.owner(bid);ArrayList<String> options=new ArrayList<>();ArrayList<Runnable> actions=new ArrayList<>();if(owner){options.addAll(Arrays.asList("Rename board","Edit description","Set Icon","Apply default layout","Use columns as default"));actions.add(()->renameBoard(b));actions.add(()->editBoardDescription(b));actions.add(()->boardContextIcon(b));actions.add(()->checkDefault(b,true));actions.add(()->useBoardAsDefault(b));}if(canTag(b,ResourceTags.Scope.BOARD)){options.add("Manage board tags");actions.add(()->chooseTags(b,null,b,ResourceTags.Scope.BOARD));}options.add("Archive");actions.add(()->showArchive(b));options.add("Board permissions");actions.add(()->boardPermissions(b));if(preferenceWritable(bid)){options.add("User preference");actions.add(()->preferenceRanking.start(bid,""));options.add("Clear user preference");actions.add(()->clearUserPreference(bid,""));}if(owner){options.add("Delete board");actions.add(()->confirmDeleteBoard(b));}new AlertDialog.Builder(this).setTitle(b.optString("name")).setItems(options.toArray(new String[0]),(d,w)->actions.get(w).run()).show();}
     private void confirmDeleteBoard(JSONObject board){if(board.has("_shared")&&!sharing.owner(board.optString("id"))){error("Owner access required","Only the owner can delete a shared board.");return;}
         new AlertDialog.Builder(this).setTitle("Delete board?").setMessage("Delete “"+board.optString("name")+"”? This deletes the board, all nested boards, and their work items.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(dialog,which)->{
             JSONObject previous=data;String previousCurrent=current;

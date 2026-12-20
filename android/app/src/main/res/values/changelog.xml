@@ -5,6 +5,7 @@
     <!-- Use the date of the source changes. Include the build number once a build has been published. -->
     <string name="changelog_entries">
         <annotation changelog="date"><b>December 20, 2026</b></annotation>\n\n
+        <b>Latest change</b> · Boards can have a multiline description. Edit it in the board menu and see it above the tags and search controls.\n\n
         <b>Latest change</b> · Work items now show individual comments. Add, edit, or delete entries, and write multiline comments without splitting them. Existing comments carry over.\n\n
         <b>Build 1000078</b> · User preference ranking automatically appends the last remaining item and asks about the order only when multiple items remain.\n\n
         <b>Build 1000077</b> · User preference ranking shows the merged order above two lists. Pick any item from either list and choose whether to keep or manually order the rest when one list runs out.\n\n
