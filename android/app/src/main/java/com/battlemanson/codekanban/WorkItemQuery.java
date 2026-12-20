@@ -96,7 +96,7 @@ final class WorkItemQuery {
         case "iteration":{Object iteration=number(raw(card,field));return iteration==null&&Boolean.TRUE.equals(raw(card,"recurring"))?0:iteration;}
         case "labels":return joined(raw(card,field),"title").replace(", "," ");
         case "tasks":return joined(card.has("tasks")?card.opt("tasks"):raw(card,"checkboxes"),"title");
-        case "comments":return card.has("commentsText")?card.optString("commentsText").replace('\n',' '):joined(raw(card,field),"comment");
+        case "comments":return WorkItemComments.text(WorkItemComments.read(card)).replace('\n',' ');
         case "dueDate":return due(card);default:return raw(card,field);
     }}
     boolean matches(Row row,long now){if(!search.trim().isEmpty()){StringBuilder all=new StringBuilder();for(String field:FIELDS)all.append(string(queryValue(row,field))).append(' ');String searchable=all.toString().toLowerCase(Locale.ROOT);for(String term:search.toLowerCase(Locale.ROOT).trim().split("\\s+"))if(!searchable.contains(term))return false;}

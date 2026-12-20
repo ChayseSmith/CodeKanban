@@ -62,7 +62,8 @@ final class WorkItemArchive {
         for (String[] field : fields) card.put(field[1], archived.opt(field[0]));
         card.put("due", archived.optString("deadline", archived.optString("dueDate")));
         card.put("labels", join(archived.optJSONArray("labels"), "title", ", "));
-        card.put("commentsText", join(archived.optJSONArray("comments"), "comment", "\n"));
+        JSONArray comments=archived.optJSONArray("comments");
+        WorkItemComments.write(card,comments==null?new JSONArray():new JSONArray(comments.toString()));
         JSONArray tasks = new JSONArray();
         JSONArray checks = archived.optJSONArray("checkboxes");
         JSONArray oldTasks = card.optJSONArray("tasks");

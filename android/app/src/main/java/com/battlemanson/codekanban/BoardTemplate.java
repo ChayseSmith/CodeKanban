@@ -63,12 +63,12 @@ final class BoardTemplate {
         for (String[] field : new String[][]{{"storyPoints","points"},{"priority","priority"},{"difficultyEstimation","difficulty"},{"adoWorkItem","ado"},{"smItem","sm"}})
             if (source.has(field[0]) && !source.isNull(field[0])) card.put(field[1], source.get(field[0]).toString());
         JSONArray labels = source.optJSONArray("labels"), checks = source.optJSONArray("checkboxes"), comments = source.optJSONArray("comments"), tasks = new JSONArray();
-        StringBuilder labelText = new StringBuilder(), commentText = new StringBuilder();
+        StringBuilder labelText = new StringBuilder();
         if (labels != null) for (int i=0; i<labels.length(); i++) { if (i>0) labelText.append(", "); labelText.append(labels.getJSONObject(i).optString("title")); }
-        if (comments != null) for (int i=0; i<comments.length(); i++) { if (i>0) commentText.append('\n'); commentText.append(comments.getJSONObject(i).optString("comment")); }
+        if (comments != null) WorkItemComments.write(card,new JSONArray(comments.toString()));
         if (checks != null) for (int i=0; i<checks.length(); i++) { JSONObject task=checks.getJSONObject(i); tasks.put(new JSONObject().put("id",task.optString("id",id())).put("title",task.optString("title")).put("done",task.optBoolean("checked"))); }
         JSONArray reminders=source.optJSONArray("reminders");if(reminders!=null){JSONArray copied=new JSONArray();for(int i=0;i<reminders.length();i++){JSONObject reminder=copy(reminders.getJSONObject(i));reminder.put("id",id());copied.put(reminder);}card.put("reminders",copied);}
-        return card.put("labels",labelText.toString()).put("commentsText",commentText.toString()).put("tasks",tasks).put("templateData",source);
+        return card.put("labels",labelText.toString()).put("tasks",tasks).put("templateData",source);
     }
     static boolean matches(JSONObject board, JSONObject template) {
         JSONArray columns=board.optJSONArray("columns"), lists=template.optJSONArray("lists");

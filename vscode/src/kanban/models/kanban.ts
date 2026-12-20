@@ -119,6 +119,7 @@ export type CheckBox = {
 export type Comment = {
   id: string;
   comment: string;
+  createdAt?: number;
 };
 
 export const colors: ReadonlyArray<`#${string}`> = [
@@ -719,6 +720,7 @@ const checkboxDecoder: Decoder<CheckBox> = object({
 const commentDecoder: Decoder<Comment> = object({
   id: string(),
   comment: string(),
+  createdAt: optional(number()),
 });
 
 const resourceTagsDecoder = optional(

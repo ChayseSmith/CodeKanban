@@ -487,7 +487,7 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                 JSONObject task = at(tasks, i);
                 editorNote(panel, task.optBoolean("done") ? "Completed task" : "Task", task.optString("title"));
             }
-            String comments = card.optString("commentsText");
+            String comments = WorkItemComments.text(WorkItemComments.read(card));
             if (!comments.isEmpty()) editorNote(panel, "Comments", comments);
             renderTagChips(panel,card);
             renderArchiveHistory(panel, card);
@@ -1718,7 +1718,14 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
 
 
         LinearLayout commentSection=editorSection(form,"Comments",true);
-        EditText comments=field(commentSection,"Comments (one per line)",card.optString("commentsText"),true);
+        JSONArray comments;
+        try{comments=new JSONArray(WorkItemComments.read(card).toString());}
+        catch(JSONException invalid){error("Could not open comments",invalid.getMessage());return;}
+        String originalComments=comments.toString();
+        LinearLayout commentRows=vertical();
+        commentSection.addView(commentRows);
+        renderComments(commentRows,comments);
+        commentSection.addView(action("+ Add comment",()->editComment(commentRows,comments,-1)));
 
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Work item").setView(sc).setNegativeButton("Cancel",(d,w)->refreshBoard.run()).setNeutralButton("More",null).setPositiveButton("Save",null).create();sc.setTag(dialog);
         currentCardEditor = dialog;
@@ -1738,7 +1745,13 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
                 return false;
             }
             JSONObject previous;try{previous=new JSONObject(card.toString());}catch(JSONException e){error("Could not save work item",e.getMessage());return false;}
-            put(card,"tasks",tasks);put(card,"reminders",reminders);put(card,"title",value);put(card,"description",desc.getText().toString());put(card,"labels",labels.getText().toString());put(card,"due",due.getText().toString());put(card,"points",points.getText().toString());put(card,"priority",priority.getText().toString());put(card,"difficulty",difficulty.getText().toString());put(card,"ado",ado.getText().toString());put(card,"sm",sm.getText().toString());put(card,"commentsText",comments.getText().toString());
+            put(card,"tasks",tasks);put(card,"reminders",reminders);put(card,"title",value);put(card,"description",desc.getText().toString());put(card,"labels",labels.getText().toString());put(card,"due",due.getText().toString());put(card,"points",points.getText().toString());put(card,"priority",priority.getText().toString());put(card,"difficulty",difficulty.getText().toString());put(card,"ado",ado.getText().toString());put(card,"sm",sm.getText().toString());
+            if(!originalComments.equals(comments.toString()))try{WorkItemComments.write(card,comments);}
+            catch(JSONException error){
+                restoreObject(card,previous);
+                error("Could not save comments",error.getMessage());
+                return false;
+            }
             if (recurringChanged[0]) {
                 if (schedule[0] == null) {
                     card.remove(RecurringWorkItems.SCHEDULE);
@@ -1766,6 +1779,58 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
             cb.setOnLongClickListener(v->{v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);taskMenu(task,()->convert.accept(task.optString("id")),()->{remove(tasks,task.optString("id"));editCardRefresh(box,tasks,convert);});return true;});
             row.addView(cb,new LinearLayout.LayoutParams(0,-2,1));row.addView(action("×",()->{remove(tasks,task.optString("id"));editCardRefresh(box,tasks,convert);}));box.addView(row);}
     }
+    private void renderComments(LinearLayout rows,JSONArray comments){
+        rows.removeAllViews();
+        if(comments.length()==0)rows.addView(text("No comments yet.",14,MUTED,false));
+        for(int i=0;i<comments.length();i++){
+            JSONObject entry=comments.optJSONObject(i);
+            if(entry==null)continue;
+            int position=i;
+            LinearLayout row=tile(rows),heading=new LinearLayout(this);
+            heading.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(heading);
+            long createdAt=entry.optLong("createdAt");
+            TextView timestamp=text(createdAt>0?localDateTime(createdAt):"Comment",13,MUTED,false);
+            heading.addView(timestamp,new LinearLayout.LayoutParams(0,-2,1));
+            TextView menu=action("⋮",()->new AlertDialog.Builder(this).setTitle("Comment")
+                    .setItems(new String[]{"Edit","Delete"},(d,choice)->{
+                        if(choice==0)editComment(rows,comments,position);
+                        else new AlertDialog.Builder(this).setTitle("Delete comment?")
+                                .setNegativeButton("Cancel",null).setPositiveButton("Delete",(confirm,w)->{
+                                    comments.remove(position);
+                                    renderComments(rows,comments);
+                                }).show();
+                    }).show());
+            menu.setContentDescription("Comment options");
+            heading.addView(menu);
+            row.addView(text(entry.optString("comment"),15,INK,false));
+        }
+    }
+
+    private void editComment(LinearLayout rows,JSONArray comments,int position){
+        JSONObject original=comments.optJSONObject(position);
+        LinearLayout form=vertical();
+        pad(form,16);
+        EditText body=field(form,"Comment",original==null?"":original.optString("comment"),true);
+        body.setMinLines(3);
+        AlertDialog editor=new AlertDialog.Builder(this).setTitle(original==null?"Add comment":"Edit comment")
+                .setView(form).setNegativeButton("Cancel",null)
+                .setPositiveButton(original==null?"Add":"Save",null).create();
+        editor.setOnShowListener(d->editor.getButton(-1).setOnClickListener(v->{
+            String content=body.getText().toString().trim();
+            if(content.isEmpty()){body.setError("Enter a comment.");return;}
+            try{
+                JSONObject entry=original==null?new JSONObject().put("id",id()).put("createdAt",System.currentTimeMillis()):
+                        BoardTemplate.copy(original);
+                entry.put("comment",content);
+                if(original==null)comments.put(entry);else comments.put(position,entry);
+                renderComments(rows,comments);
+                editor.dismiss();
+            }catch(JSONException error){body.setError(error.getMessage());}
+        }));
+        editor.show();
+    }
+
     private boolean transferCard(JSONObject from,JSONObject to,JSONObject card){
         return CardMoves.transfer(from,to,card,this::save);
     }

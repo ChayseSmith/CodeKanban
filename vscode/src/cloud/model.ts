@@ -85,6 +85,29 @@ const labels = (value: any, original: Json[]) =>
               color: '#6366f1',
             }
         );
+function projectComments(card: Json, imported: Json[] = []): Json[] {
+  const native: Json[] | undefined = Array.isArray(card.comments) ? card.comments : undefined;
+  if (card.commentsText === undefined) return native ?? imported;
+  const text = String(card.commentsText);
+  const flatten = (entries: Json[]) => entries.map((entry) => entry.comment ?? '').join('\n');
+  if (native && text === flatten(native)) return native;
+  if (text === flatten(imported)) return imported;
+  const reserved = new Set([...(native ?? []), ...imported].map((entry) => entry.id));
+  const entries: Json[] = [];
+  text.split(/\r?\n/).forEach((comment, index) => {
+    if (!comment.trim()) return;
+    const earlier = native?.[entries.length] ?? imported[entries.length];
+    if (earlier?.comment === comment) {
+      entries.push(earlier);
+      return;
+    }
+    let id = 'legacy-comment-' + index;
+    while (reserved.has(id)) id += '-';
+    entries.push({ id, comment });
+  });
+  return entries;
+}
+
 export function toExtension(board: Json): Json {
   const source = clone(board.templateData ?? {});
   source.tags = Array.isArray(board.tags) ? clone(board.tags) : undefined;
@@ -111,13 +134,7 @@ export function toExtension(board: Json): Json {
             title: task.title ?? '',
             checked: !!task.done,
           })),
-          comments:
-            card.commentsText !== undefined
-              ? String(card.commentsText)
-                  .split('\n')
-                  .filter(Boolean)
-                  .map((comment, i) => ({ id: original.comments?.[i]?.id ?? 'comment-' + i, comment }))
-              : (card.comments ?? original.comments ?? []),
+          comments: clone(projectComments(card, original.comments)),
         };
       for (const [native, field] of [
         ['points', 'storyPoints'],
@@ -198,7 +215,7 @@ function comparable(card: Json): Json {
   for (const [field, fields] of [
     ['labels', ['id', 'title', 'color']],
     ['checkboxes', ['id', 'title', 'checked']],
-    ['comments', ['id', 'comment']],
+    ['comments', ['id', 'comment', 'createdAt']],
     ['reminders', ['id', 'kind', 'at', 'notifiedAt']],
     ['bookmarks', ['id', 'uri', 'line', 'character', 'title']],
   ] as [string, string[]][])
@@ -260,12 +277,18 @@ export function fromExtension(source: Json, previous: Json, device: string, stam
         canonical(comparable(item)) === canonical(comparable(projectedCards.get(item.id)!))
       )
         return clone(prior.card);
+      const previousComments = projectComments(prior?.card ?? {}, prior?.card.templateData?.comments);
+      const commentsById = new Map(previousComments.map((comment) => [comment.id, comment]));
       const card: Json = {
         ...clone(prior?.card ?? {}),
         id: item.id,
         title: item.title ?? '',
         description: item.description ?? '',
         labels: (item.labels ?? []).map((label: Json) => label.title).join(', '),
+        comments: (item.comments ?? []).map((comment: Json) => ({
+          ...commentsById.get(comment.id),
+          ...clone(comment),
+        })),
         commentsText: (item.comments ?? []).map((comment: Json) => comment.comment).join('\n'),
         tasks: (item.checkboxes ?? []).map((task: Json) => ({
           ...clone(prior?.card.tasks?.find((old: Json) => old.id === task.id) ?? {}),

@@ -58,6 +58,19 @@ const native = () => ({
   ],
 });
 describe('Android-compatible cloud data', () => {
+  it('keeps Android comments as individual entries across extension edits', async () => {
+    const previous = native();
+    const card = previous.columns[0].cards[0];
+    const comments = [{ id: 'a', comment: 'Line one\nLine two', createdAt: 42 }, { id: 'b', comment: 'Second' }];
+    Object.assign(card, { comments, commentsText: 'Line one\nLine two\nSecond' });
+    const { fromJson } = await import('../kanban/models/kanban');
+    const extension = await fromJson(JSON.stringify(toExtension(previous)));
+    expect(extension.lists[0].cards[0].comments).toEqual(comments);
+    extension.lists[0].cards[0].comments = [{ id: 'a', comment: 'Edited\nMultiline' }];
+    const updated = fromExtension(extension, previous, 'extension');
+    expect(updated.columns[0].cards[0].comments).toEqual([{ id: 'a', comment: 'Edited\nMultiline', createdAt: 42 }]);
+    expect(toExtension(updated).lists[0].cards[0].comments).toEqual(updated.columns[0].cards[0].comments);
+  });
   it('preserves resource tags through extension decoding and edits', async () => {
     const tags = [{ id: 'review', name: 'Review', description: 'Needs review', color: '#123456', updatedAt: 42 }];
     const board = { ...native(), tags };
