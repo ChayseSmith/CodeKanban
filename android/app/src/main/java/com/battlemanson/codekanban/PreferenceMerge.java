@@ -62,7 +62,11 @@ final class PreferenceMerge {
                 if (selected != null) merged.add(selected);
             }
         }
-        if (left.isEmpty() && right.isEmpty()) return merged;
+        if (left.size() + right.size() <= 1) {
+            merged.addAll(left);
+            merged.addAll(right);
+            return merged;
+        }
         throw new Pending(new Step(key, merged, left, right, !manual && (left.isEmpty() || right.isEmpty())));
     }
 

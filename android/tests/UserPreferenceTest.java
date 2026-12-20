@@ -14,32 +14,30 @@ public final class UserPreferenceTest {
         PreferenceMerge.Step first=session.next().step;
         check(first.merged().isEmpty(),"Each merge starts with an empty output");
         session.pick(first.left().get(0).token);
-        check(session.next().step.confirmRemaining(),"A depleted branch asks before retaining the other branch");
+        check(!session.next().step.key().equals(first.key()),"A single remaining item advances directly to the next merge");
         session=UserPreference.Session.read(session.json());
-        check(session.next().step.confirmRemaining(),"A pending confirmation survives resume");
-        session.pick(PreferenceMerge.KEEP);
         session.pick(session.next().step.left().get(0).token);
-        session.pick(PreferenceMerge.KEEP);
 
         PreferenceMerge.Step finalMerge=session.next().step;
         check(finalMerge.left().size()==2&&finalMerge.right().size()==2,"Final merge has two full sublists");
         session.pick(finalMerge.left().get(1).token);
         check(session.next().step.merged().get(0).id.equals("B"),"Any item can be picked before the head");
         session.pick(session.next().step.left().get(0).token);
+        check(session.next().step.confirmRemaining(),"Two remaining items still require confirmation");
+        session=UserPreference.Session.read(session.json());
+        check(session.next().step.confirmRemaining(),"A pending confirmation survives resume");
         session.pick(PreferenceMerge.MANUAL);
         PreferenceMerge.Step manual=session.next().step;
         check(!manual.confirmRemaining()&&manual.right().size()==2,"Manual choice keeps the remaining entries selectable");
         session.pick(manual.right().get(1).token);
         session=UserPreference.Session.read(session.json());
-        check(session.next().step.merged().get(2).id.equals("D"),"A choice from the remainder survives resume");
-        session.pick(session.next().step.right().get(0).token);
+        check(session.next().complete(),"A single remaining item advances directly to final review after resume");
         check(new ArrayList<>(session.next().ranks.keySet()).equals(Arrays.asList("B","A","D","C")),
                 "Explicit choices determine the written order");
         session.back();
-        check(!session.next().complete()&&session.next().step.right().size()==1,"Back undoes the last placement");
+        check(!session.next().complete()&&session.next().step.right().size()==2,"Back undoes the last explicit placement");
 
         UserPreference.Session append=UserPreference.Session.read(session.json());
-        append.back();
         append.back();
         append.pick(PreferenceMerge.KEEP);
         check(new ArrayList<>(append.next().ranks.keySet()).equals(Arrays.asList("B","A","C","D")),

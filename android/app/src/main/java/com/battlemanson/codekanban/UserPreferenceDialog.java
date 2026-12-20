@@ -104,7 +104,7 @@ final class UserPreferenceDialog {
         int count=step.left().size()+step.right().size();
         String side=step.left().isEmpty()?"right":"left";
         remainderDialog=new AlertDialog.Builder(activity).setTitle("Keep remaining order?")
-                .setMessage("Append the "+count+" remaining "+(count==1?"item":"items")+" on the "+side+" in their current order?")
+                .setMessage("Append the "+count+" remaining items on the "+side+" in their current order?")
                 .setPositiveButton("Keep order",null).setNegativeButton("Choose items",null)
                 .setNeutralButton("Review lists",null).create();
         remainderDialog.setOnDismissListener(d->remainderDialog=null);
