@@ -42,9 +42,30 @@ public final class BoardWidgetRows extends RemoteViewsService {
             List<RemoteViews> next = new ArrayList<>();
             String boardId = BoardWidget.boardId(BoardWidgetRows.this, id);
             String selectedColumn = BoardWidget.columnId(BoardWidgetRows.this, id);
-            JSONObject board = boardId.isEmpty() ? null : BoardWidget.find(BoardWidget.boards(BoardWidgetRows.this), boardId);
+            JSONObject data = BoardWidget.workspace(BoardWidgetRows.this);
+            JSONObject board = boardId.isEmpty() ? null : BoardWidget.find(BoardWidget.array(data,"boards"), boardId);
             JSONArray columns = BoardWidget.array(board, "columns");
             Set<String> collapsed = BoardWidget.collapsed(BoardWidgetRows.this, id);
+            int transparency = BoardWidget.transparency(BoardWidgetRows.this,id);
+            JSONObject shared = board == null ? null : board.optJSONObject("_shared");
+            boolean writable = shared == null || BoardPermissions.writable(shared.optString("role"));
+            JSONObject scope = selectedColumn.isEmpty() ? board : BoardWidget.find(columns,selectedColumn);
+            JSONArray buttons = BoardWidget.array(scope,"buttons");
+            for (int i=0; i<buttons.length(); i++) {
+                JSONObject button=buttons.optJSONObject(i);
+                if(button==null)continue;
+                String buttonId=button.optString("id");
+                String source=selectedColumn.isEmpty()?"board":"column";
+                String tint=AutomationEngine.buttonColor(data.optJSONArray("automations"),boardId,source,buttonId);
+                int color=tint.isEmpty()?0xFFDBD6FF:Color.parseColor(tint);
+                Intent click=writable?new Intent().setAction(BoardWidget.PRESS_BUTTON)
+                        .putExtra(BoardWidget.BOARD,boardId).putExtra(BoardWidget.COLUMN,selectedColumn)
+                        .putExtra(BoardWidget.BUTTON,buttonId):null;
+                String label=button.optString("label");
+                RemoteViews buttonRow=row(label,color,12,click,transparency);
+                if(writable)buttonRow.setContentDescription(R.id.widget_row,getString(R.string.board_widget_run_button,label));
+                next.add(buttonRow);
+            }
             for (int index = 0; index < columns.length(); index++) {
                 JSONObject column = columns.optJSONObject(index);
                 if (column == null) continue;
@@ -53,9 +74,8 @@ public final class BoardWidgetRows extends RemoteViewsService {
                 JSONArray cards = BoardWidget.array(column, "cards");
                 boolean closed = collapsed.contains(columnId);
                 String heading = getString(R.string.board_widget_column_count, column.optString("name"), cards.length());
-                JSONObject shared = board.optJSONObject("_shared");
-                boolean writable = shared == null || BoardPermissions.writable(shared.optString("role"));
                 RemoteViews header = new RemoteViews(getPackageName(), R.layout.board_widget_column_header);
+                BoardWidget.applyTransparency(header,R.id.widget_column_background,transparency);
                 header.setInt(R.id.widget_column_accent, "setColorFilter", columnColor(column));
                 Intent click = new Intent().putExtra(BoardWidget.BOARD, boardId).putExtra(BoardWidget.COLUMN, columnId);
                 header.setTextViewText(R.id.widget_column_heading, (closed ? "▸  " : "▾  ") + heading);
@@ -65,13 +85,13 @@ public final class BoardWidgetRows extends RemoteViewsService {
                         new Intent(click).setAction(BoardWidget.NEW_ITEM));
                 next.add(header);
                 if (closed) continue;
-                if (cards.length() == 0) next.add(row(getString(R.string.board_widget_no_items), 0xFFD3DCEB, 24, null));
+                if (cards.length() == 0) next.add(row(getString(R.string.board_widget_no_items), 0xFFD3DCEB, 24, null, transparency));
                 for (int i = 0; i < cards.length(); i++) {
                     JSONObject card = cards.optJSONObject(i);
                     if (card == null || card.optString("id").isEmpty()) continue;
                     next.add(row(card.optString("title"), 0xFFF1F5F9, 24,
                             new Intent().putExtra(BoardWidget.BOARD, boardId).putExtra(BoardWidget.COLUMN, columnId)
-                                    .putExtra(BoardWidget.ITEM, card.optString("id"))));
+                                    .putExtra(BoardWidget.ITEM, card.optString("id")), transparency));
                 }
             }
             rows = next;
@@ -85,10 +105,11 @@ public final class BoardWidgetRows extends RemoteViewsService {
             }
         }
 
-        private RemoteViews row(String title, int textColor, int indent, Intent click) {
+        private RemoteViews row(String title, int textColor, int indent, Intent click, int transparency) {
             RemoteViews view = new RemoteViews(getPackageName(), R.layout.board_widget_row);
             view.setTextViewText(R.id.widget_row, title);
             view.setTextColor(R.id.widget_row, textColor);
+            BoardWidget.applyTransparency(view,R.id.widget_row_background,transparency);
 
             float density = getResources().getDisplayMetrics().density;
             view.setViewPadding(R.id.widget_row, Math.round(indent * density), 0, Math.round(12 * density), 0);

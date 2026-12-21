@@ -7,6 +7,10 @@
     <string name="board_widget_empty">No columns to show</string>
     <string name="board_widget_no_items">No work items</string>
     <string name="board_widget_all_columns">All columns</string>
+    <string name="board_widget_transparency">Background transparency: %1$d%%</string>
+    <string name="board_widget_transparency_label">Background transparency</string>
+    <string name="board_widget_save">Save widget</string>
+    <string name="board_widget_run_button">Run %1$s</string>
     <string name="board_widget_select_column">Choose what to show</string>
     <string name="board_widget_no_boards">Create or sync a board in Code Kanban first.</string>
     <string name="board_widget_view_as">End the viewing session in Code Kanban to open this work item.</string>

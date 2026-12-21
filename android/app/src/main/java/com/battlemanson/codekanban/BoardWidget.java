@@ -27,6 +27,8 @@ public final class BoardWidget extends AppWidgetProvider {
     static final String COLLAPSE_ALL = "com.battlemanson.codekanban.WIDGET_COLLAPSE_ALL";
     static final String NEW_ITEM = "com.battlemanson.codekanban.NEW_WIDGET_ITEM";
     static final String OPEN_ITEM = "com.battlemanson.codekanban.OPEN_WIDGET_ITEM";
+    static final String PRESS_BUTTON = "com.battlemanson.codekanban.PRESS_WIDGET_BUTTON";
+    static final String BUTTON = "buttonId";
     static final String BOARD = "boardId";
     static final String COLUMN = "columnId";
     static final String ITEM = "cardId";
@@ -71,28 +73,39 @@ public final class BoardWidget extends AppWidgetProvider {
         if (changed) setCollapsed(context, id, collapsed);
     }
 
-    static void configure(Context context, int id, String board, String column) {
+    static int transparency(Context context,int id) {
+        return settings(context).getInt(id + ":transparency", 0);
+    }
+
+    static void applyTransparency(RemoteViews views, int imageId, int transparency) {
+        views.setInt(imageId,"setImageAlpha",Math.round(255 * (100 - transparency) / 100f));
+    }
+
+    static void configure(Context context, int id, String board, String column, int transparency) {
         SharedPreferences.Editor editor = settings(context).edit();
         if (!board.equals(boardId(context, id)) || !column.equals(columnId(context, id))) {
             editor.remove(id + ":collapsed");
         }
-        editor.putString(id + ":board", board).putString(id + ":column", column).apply();
+        editor.putString(id + ":board", board).putString(id + ":column", column)
+                .putInt(id + ":transparency",Math.max(0,Math.min(100,transparency))).apply();
         update(context, AppWidgetManager.getInstance(context), id, boards(context));
     }
 
-    static JSONArray boards(Context context) {
+    static JSONArray boards(Context context) { return array(workspace(context),"boards"); }
+
+    static JSONObject workspace(Context context) {
         // Always read the primary workspace. Temporary developer sessions never populate widgets.
         File file = new File(context.getFilesDir(), "boards.json");
-        if (!file.isFile()) return new JSONArray();
+        if (!file.isFile()) return new JSONObject();
         try (FileInputStream input = new FileInputStream(file);
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[8192];
             int count;
             while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-            return array(new JSONObject(output.toString("UTF-8")), "boards");
+            return new JSONObject(output.toString("UTF-8"));
         } catch (IOException | JSONException error) {
             Log.w("CodeKanbanWidget", "Could not read saved boards", error);
-            return new JSONArray();
+            return new JSONObject();
         }
     }
 
@@ -129,6 +142,7 @@ public final class BoardWidget extends AppWidgetProvider {
 
     private static void update(Context context, AppWidgetManager manager, int id, JSONArray boards) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.board_widget);
+        applyTransparency(views,R.id.widget_background,transparency(context,id));
         Intent config = intent(context, BoardWidgetConfigActivity.class, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent configure = PendingIntent.getActivity(context, id, config,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -172,7 +186,7 @@ public final class BoardWidget extends AppWidgetProvider {
 
     @Override public void onDeleted(Context context, int[] ids) {
         SharedPreferences.Editor editor = settings(context).edit();
-        for (int id : ids) editor.remove(id + ":board").remove(id + ":column").remove(id + ":collapsed");
+        for (int id : ids) editor.remove(id + ":board").remove(id + ":column").remove(id + ":collapsed").remove(id + ":transparency");
         editor.apply();
     }
 }

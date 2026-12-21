@@ -99,8 +99,40 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==2001)syncReminders();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent!=null&&"com.battlemanson.codekanban.OPEN_REMINDER".equals(intent.getAction()))skipNextUpdateCheck=true;openReminder(intent);}
     private void openReminder(Intent intent){if(intent!=null&&ReminderSubscriptions.OPEN.equals(intent.getAction())){tab="reminders";show();intent.setAction(null);return;}if(intent==null||!"com.battlemanson.codekanban.OPEN_REMINDER".equals(intent.getAction())||data==null)return;String boardId=intent.getStringExtra("boardId"),id=intent.getStringExtra("cardId");if(boardId!=null&&id!=null){JSONObject b=find(array(data,"boards"),boardId);if(b!=null)revealCard(b,id);}intent.setAction(null);}
+    private record WidgetButton(String token,BoardButtons.Event event) {}
+    private static WidgetButton pendingWidgetButton;
+
+    static Intent widgetButtonIntent(android.content.Context context,BoardButtons.Event event){
+        String token=UUID.randomUUID().toString();
+        pendingWidgetButton=new WidgetButton(token,event);
+        return new Intent(context,MainActivity.class).setAction(BoardWidget.PRESS_BUTTON)
+                .putExtra(BoardWidget.BUTTON,token)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
     private void openWidgetItem(Intent intent) {
         if (intent == null) return;
+        if(BoardWidget.PRESS_BUTTON.equals(intent.getAction())){
+            intent.setAction(null);
+            WidgetButton request=pendingWidgetButton;
+            if(request==null||!request.token().equals(intent.getStringExtra(BoardWidget.BUTTON)))return;
+            pendingWidgetButton=null;
+            skipNextUpdateCheck=true;
+            if(ViewAs.active()||data==null)return;
+            if(currentCardEditor!=null&&currentCardEditor.isShowing()){
+                Toast.makeText(this,R.string.board_widget_editor_open,Toast.LENGTH_SHORT).show();
+                return;
+            }
+            BoardButtons.Event event=request.event();
+            try{
+                if(!BoardButtons.exists(data,event))return;
+                current=event.board;
+                tab="boards";
+                show();
+                pressCustomButton(event);
+            }catch(JSONException error){error("Could not run widget button",error.getMessage());}
+            return;
+        }
         boolean creating = BoardWidget.NEW_ITEM.equals(intent.getAction());
         if (!creating && !BoardWidget.OPEN_ITEM.equals(intent.getAction())) return;
         intent.setAction(null);

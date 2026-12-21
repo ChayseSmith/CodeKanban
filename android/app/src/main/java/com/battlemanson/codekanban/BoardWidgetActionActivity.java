@@ -31,6 +31,16 @@ public final class BoardWidgetActionActivity extends Activity {
                 || columnId == null || (!selectedColumn.isEmpty() && !selectedColumn.equals(columnId))) return;
         JSONObject board = BoardWidget.find(BoardWidget.boards(this), boardId);
         JSONObject column = BoardWidget.find(BoardWidget.array(board, "columns"), columnId);
+        if (BoardWidget.PRESS_BUTTON.equals(click.getAction())) {
+            if (!selectedColumn.equals(columnId)||ViewAs.active())return;
+            JSONObject owner=columnId.isEmpty()?board:column;
+            String buttonId=click.getStringExtra(BoardWidget.BUTTON);
+            if(buttonId==null||BoardWidget.find(BoardWidget.array(owner,"buttons"),buttonId)==null)return;
+            BoardButtons.Event event=new BoardButtons.Event(boardId,columnId.isEmpty()?"board":"column",
+                    columnId.isEmpty()?boardId:columnId,buttonId,"tap");
+            startActivity(MainActivity.widgetButtonIntent(this,event));
+            return;
+        }
         if (column == null) return;
 
         String cardId = click.getStringExtra(BoardWidget.ITEM);
