@@ -10,6 +10,8 @@
     <string name="board_widget_transparency">Background transparency: %1$d%%</string>
     <string name="board_widget_transparency_label">Background transparency</string>
     <string name="board_widget_save">Save widget</string>
+    <string name="board_widget_automation_applied">Automation applied</string>
+    <string name="board_widget_automation_failed">Could not run the widget automation.</string>
     <string name="board_widget_run_button">Run %1$s</string>
     <string name="board_widget_select_column">Choose what to show</string>
     <string name="board_widget_no_boards">Create or sync a board in Code Kanban first.</string>

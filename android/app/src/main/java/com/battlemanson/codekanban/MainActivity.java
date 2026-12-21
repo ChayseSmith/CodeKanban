@@ -91,48 +91,37 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         getWindow().getDecorView().setSystemUiVisibility(systemUi);
         skipNextUpdateCheck=getIntent()!=null&&"com.battlemanson.codekanban.OPEN_REMINDER".equals(getIntent().getAction());
         if(ViewAs.active()){try{if(!boardsFile().exists()){data=ViewAs.seed();String theme=data.optString("themeMode","device"),channel=data.optString("releaseChannel","stable");getPreferences(MODE_PRIVATE).edit().putString("themeMode",theme).apply();getSharedPreferences("app_updates",MODE_PRIVATE).edit().putString("channel",channel).apply();try(FileOutputStream out=new FileOutputStream(boardsFile())){out.write(data.toString().getBytes(StandardCharsets.UTF_8));}if(!theme.equals(themeMode()))throw new IOException("Could not initialize viewed settings");}}catch(Exception e){resetCloud();ViewAs.end();recreate();return;}}
-        load();if(data!=null)try{automationBaseline=BoardTemplate.copy(data);}catch(JSONException e){error("Could not initialize automations",e.getMessage());}migrateLegacyReminders();if(data!=null)try{if(ReminderSubscriptions.prepare(this,data,false))save();}catch(JSONException e){error("Could not initialize reminder subscriptions",e.getMessage());}if(getIntent().getBooleanExtra("settingsOpen",false)){tab="settings";getIntent().removeExtra("settingsOpen");}cloudSync=CloudSync.get(this);sharing=CloudSharing.get(this);developerAccess=DeveloperAccess.get(this);accountSettings=new AccountSettings(this);preferenceRanking=new UserPreferenceDialog(this,this);ViewAs.onRevoked(message->{endViewing(true);Toast.makeText(this,message,Toast.LENGTH_LONG).show();});show();openReminder(getIntent());
+        load();workspaceActivity=new java.lang.ref.WeakReference<>(this);if(data!=null)try{automationBaseline=BoardTemplate.copy(data);}catch(JSONException e){error("Could not initialize automations",e.getMessage());}migrateLegacyReminders();if(data!=null)try{if(ReminderSubscriptions.prepare(this,data,false))save();}catch(JSONException e){error("Could not initialize reminder subscriptions",e.getMessage());}if(getIntent().getBooleanExtra("settingsOpen",false)){tab="settings";getIntent().removeExtra("settingsOpen");}cloudSync=CloudSync.get(this);sharing=CloudSharing.get(this);developerAccess=DeveloperAccess.get(this);accountSettings=new AccountSettings(this);preferenceRanking=new UserPreferenceDialog(this,this);ViewAs.onRevoked(message->{endViewing(true);Toast.makeText(this,message,Toast.LENGTH_LONG).show();});show();openReminder(getIntent());
     }
-    @Override protected void onResume(){super.onResume();betaBuildStatus.resume();ViewAs.register();if(accountSettings!=null)accountSettings.attach();if(developerAccess!=null)developerAccess.attach(this);if(cloudSync!=null&&data!=null)cloudSync.attach(this);if(sharing!=null&&data!=null)sharing.attach(this);UpdateManager.attach(this);updateHandler.removeCallbacks(betaUpdateCheck);updateHandler.postDelayed(betaUpdateCheck,UpdatePolling.INTERVAL);updateHandler.removeCallbacks(automationTick);updateHandler.postDelayed(automationTick,60_000);evaluateAutomations();syncReminders();if(ViewAs.active()&&!ViewAs.guest()&&cloudSync!=null&&!cloudSync.linked()&&!cloudSync.busy())cloudSync.link(ViewAs.uploadOnConnect());openWidgetItem(getIntent());UpdateManager updates=new UpdateManager(this);boolean pending=updates.resumePending();if(skipNextUpdateCheck)skipNextUpdateCheck=false;else if(!pending&&data!=null)updates.checkOnResume();}
+    @Override protected void onResume(){super.onResume();if(refreshAfterWidget){refreshAfterWidget=false;refreshKeepingScroll();}betaBuildStatus.resume();ViewAs.register();if(accountSettings!=null)accountSettings.attach();if(developerAccess!=null)developerAccess.attach(this);if(cloudSync!=null&&data!=null)cloudSync.attach(this);if(sharing!=null&&data!=null)sharing.attach(this);UpdateManager.attach(this);updateHandler.removeCallbacks(betaUpdateCheck);updateHandler.postDelayed(betaUpdateCheck,UpdatePolling.INTERVAL);updateHandler.removeCallbacks(automationTick);updateHandler.postDelayed(automationTick,60_000);evaluateAutomations();syncReminders();if(ViewAs.active()&&!ViewAs.guest()&&cloudSync!=null&&!cloudSync.linked()&&!cloudSync.busy())cloudSync.link(ViewAs.uploadOnConnect());openWidgetItem(getIntent());UpdateManager updates=new UpdateManager(this);boolean pending=updates.resumePending();if(skipNextUpdateCheck)skipNextUpdateCheck=false;else if(!pending&&data!=null)updates.checkOnResume();}
     @Override protected void onPause(){betaBuildStatus.pause();super.onPause();}
     @Override protected void onStop(){if(preferenceRanking!=null)preferenceRanking.suspend();if(accountSettings!=null)accountSettings.detach();if(developerAccess!=null)developerAccess.detach(this);if(sharing!=null)sharing.detach(this);if(cloudSync!=null)cloudSync.detach(this);updateHandler.removeCallbacks(automationTick);updateHandler.removeCallbacks(betaUpdateCheck);UpdateManager.detach(this);super.onStop();}
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==2001)syncReminders();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent!=null&&"com.battlemanson.codekanban.OPEN_REMINDER".equals(intent.getAction()))skipNextUpdateCheck=true;openReminder(intent);}
     private void openReminder(Intent intent){if(intent!=null&&ReminderSubscriptions.OPEN.equals(intent.getAction())){tab="reminders";show();intent.setAction(null);return;}if(intent==null||!"com.battlemanson.codekanban.OPEN_REMINDER".equals(intent.getAction())||data==null)return;String boardId=intent.getStringExtra("boardId"),id=intent.getStringExtra("cardId");if(boardId!=null&&id!=null){JSONObject b=find(array(data,"boards"),boardId);if(b!=null)revealCard(b,id);}intent.setAction(null);}
-    private record WidgetButton(String token,BoardButtons.Event event) {}
-    private static WidgetButton pendingWidgetButton;
+    private static java.lang.ref.WeakReference<MainActivity> workspaceActivity=new java.lang.ref.WeakReference<>(null);
+    private boolean refreshAfterWidget;
 
-    static Intent widgetButtonIntent(android.content.Context context,BoardButtons.Event event){
-        String token=UUID.randomUUID().toString();
-        pendingWidgetButton=new WidgetButton(token,event);
-        return new Intent(context,MainActivity.class).setAction(BoardWidget.PRESS_BUTTON)
-                .putExtra(BoardWidget.BUTTON,token)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    static boolean runWidgetButton(android.content.Context context,BoardButtons.Event event)throws Exception{
+        MainActivity activity=workspaceActivity.get();
+        if(activity==null||activity.isDestroyed()||activity.isFinishing()||activity.data==null)
+            return BoardWidgetAutomation.run(context,event);
+        if(activity.currentCardEditor!=null&&activity.currentCardEditor.isShowing()){
+            Toast.makeText(context,R.string.board_widget_editor_open,Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        if(!BoardButtons.exists(activity.data,event))return false;
+        if(activity.sharing!=null&&!activity.sharing.writable(event.board))throw new JSONException("This board is read-only.");
+        long before=BoardWidgetAutomation.runs(activity.data);
+        activity.pendingButtonEvent=event;
+        if(!activity.save())return false;
+        boolean applied=BoardWidgetAutomation.runs(activity.data)>before;
+        activity.refreshAfterWidget=true;
+        return applied;
     }
 
     private void openWidgetItem(Intent intent) {
         if (intent == null) return;
-        if(BoardWidget.PRESS_BUTTON.equals(intent.getAction())){
-            intent.setAction(null);
-            WidgetButton request=pendingWidgetButton;
-            if(request==null||!request.token().equals(intent.getStringExtra(BoardWidget.BUTTON)))return;
-            pendingWidgetButton=null;
-            skipNextUpdateCheck=true;
-            if(ViewAs.active()||data==null)return;
-            if(currentCardEditor!=null&&currentCardEditor.isShowing()){
-                Toast.makeText(this,R.string.board_widget_editor_open,Toast.LENGTH_SHORT).show();
-                return;
-            }
-            BoardButtons.Event event=request.event();
-            try{
-                if(!BoardButtons.exists(data,event))return;
-                current=event.board;
-                tab="boards";
-                show();
-                pressCustomButton(event);
-            }catch(JSONException error){error("Could not run widget button",error.getMessage());}
-            return;
-        }
         boolean creating = BoardWidget.NEW_ITEM.equals(intent.getAction());
         if (!creating && !BoardWidget.OPEN_ITEM.equals(intent.getAction())) return;
         intent.setAction(null);
@@ -180,22 +169,19 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         try{JSONArray boards=data.optJSONArray("boards");if(boards==null)return;for(int b=0;b<boards.length();b++){JSONObject board=boards.optJSONObject(b);if(board==null)continue;JSONArray cols=board.optJSONArray("columns");if(cols==null)continue;for(int c=0;c<cols.length();c++){JSONObject col=cols.optJSONObject(c);JSONArray cards=col==null?null:col.optJSONArray("cards");if(cards==null)continue;for(int i=0;i<cards.length();i++){JSONObject card=cards.optJSONObject(i),template=card==null?null:card.optJSONObject("templateData");JSONArray old=template==null?null:template.optJSONArray("reminders");if(card==null||card.has("reminders")||old==null)continue;JSONArray copied=new JSONArray(old.toString());for(int j=0;j<copied.length();j++)copied.getJSONObject(j).put("id",id());card.put("reminders",copied);changed=true;}}}if(changed)save();}catch(JSONException e){android.util.Log.e("CodeKanbanReminder","Could not migrate template reminders",e);}
     }
     private boolean save(){
-        android.util.AtomicFile file=new android.util.AtomicFile(boardsFile());FileOutputStream out=null;
+        android.util.AtomicFile file=new android.util.AtomicFile(boardsFile());
         try{if(ViewAs.guest()){put(data,"themeMode",themeMode());put(data,"releaseChannel",getSharedPreferences("app_updates",MODE_PRIVATE).getString("channel","stable"));}JSONObject draft=BoardTemplate.copy(data);long now=System.currentTimeMillis();
             if(suppressAutomationOnce){AutomationEngine.initialize(draft,now);suppressAutomationOnce=false;}else evaluateDraft(draft,automationBaseline==null?BoardTemplate.copy(data):automationBaseline,now,pendingButtonEvent,pendingSwipe);
             if(sharing!=null&&!applyingCloud&&automationBaseline!=null)try{sharing.checkWrites(automationBaseline,draft);}catch(JSONException denied){data=BoardTemplate.copy(automationBaseline);throw denied;}
             ReminderSubscriptions.prepare(this,draft,false);JSONObject baseline=BoardTemplate.copy(draft);
-            out=file.startWrite();out.write(draft.toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);out=null;
+            BoardWidgetAutomation.write(file,draft);
             AutomationEngine.adopt(data,draft);automationBaseline=baseline;
-        }catch(Exception e){if(out!=null)file.failWrite(out);Toast.makeText(this,"Could not save: "+e.getMessage(),Toast.LENGTH_LONG).show();return false;}finally{pendingButtonEvent=null;pendingSwipe=null;}
+        }catch(Exception e){Toast.makeText(this,"Could not save: "+e.getMessage(),Toast.LENGTH_LONG).show();return false;}finally{pendingButtonEvent=null;pendingSwipe=null;}
         if(!ViewAs.active()){queueBackup();BoardWidget.refresh(this, array(data, "boards"));}syncReminders();if(accountSettings!=null&&!applyingAccountSettings)accountSettings.localSaved();if(cloudSync!=null&&!applyingCloud)cloudSync.localSaved(data);if(sharing!=null&&!applyingCloud)sharing.localSaved(data);return true;
     }
     private boolean evaluateDraft(JSONObject draft, JSONObject baseline, long now,
                                   BoardButtons.Event button, AutomationEngine.Swipe swipe) throws JSONException {
-        java.util.function.Predicate<String> canWrite = id -> sharing == null || sharing.writable(id);
-        boolean changed = AutomationEngine.run(draft, baseline, now, ReminderSubscriptions.device(this),
-                button, swipe, canWrite, id -> sharing == null || sharing.owner(id));
-        return RecurringWorkItems.resetDue(draft, now, canWrite) || changed;
+        return BoardWidgetAutomation.evaluate(this,sharing,draft,baseline,now,button,swipe);
     }
     private void evaluateAutomations(){
         if(data==null||automationBaseline==null)return;
@@ -1224,6 +1210,29 @@ public class MainActivity extends Activity implements CloudSync.Host, CloudShari
         if(!tree.isEmpty())button("Back up now",()->{queueBackup();show();});
         section("Restore after reinstall");empty("Choose a previously saved code-kanban JSON snapshot. Restoring replaces the current app data. Afterwards, reconnect a backup folder for future saves.");
         button("Choose backup to restore",()->{Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json");intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(intent,PICK_RESTORE_FILE);});
+    }
+    static void queueWidgetBackup(android.content.Context context,JSONObject data){
+        android.content.SharedPreferences preferences=context.getSharedPreferences("MainActivity",MODE_PRIVATE);
+        String tree=preferences.getString("backupTree","");
+        if(tree.isEmpty())return;
+        long sequence=BACKUP_SEQUENCE.incrementAndGet();
+        String theme=preferences.getString("themeMode","device");
+        boolean dark="dark".equals(theme)||"device".equals(theme)&&
+                (context.getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                        ==android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        final String snapshot;
+        try{snapshot=BackupStore.snapshot(data,dark,theme);}
+        catch(JSONException error){return;}
+        preferences.edit().putString("backupStatus","Backup in progress…").apply();
+        BACKUPS.execute(()->{
+            String status;
+            try{
+                BackupStore.write(context.getContentResolver(),Uri.parse(tree),snapshot);
+                status="Last backup: "+java.text.DateFormat.getDateTimeInstance().format(new Date());
+            }catch(Exception error){status="Backup failed: "+error.getMessage();}
+            if(sequence==BACKUP_SEQUENCE.get()&&tree.equals(preferences.getString("backupTree","")))
+                preferences.edit().putString("backupStatus",status).apply();
+        });
     }
     private void queueBackup(){if(ViewAs.active())return;
         String tree=getPreferences(MODE_PRIVATE).getString("backupTree","");if(tree.isEmpty()||data==null)return;

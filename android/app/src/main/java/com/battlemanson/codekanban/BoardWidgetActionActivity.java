@@ -29,18 +29,23 @@ public final class BoardWidgetActionActivity extends Activity {
         String columnId = click.getStringExtra(BoardWidget.COLUMN);
         if (boardId.isEmpty() || !boardId.equals(click.getStringExtra(BoardWidget.BOARD))
                 || columnId == null || (!selectedColumn.isEmpty() && !selectedColumn.equals(columnId))) return;
-        JSONObject board = BoardWidget.find(BoardWidget.boards(this), boardId);
-        JSONObject column = BoardWidget.find(BoardWidget.array(board, "columns"), columnId);
         if (BoardWidget.PRESS_BUTTON.equals(click.getAction())) {
             if (!selectedColumn.equals(columnId)||ViewAs.active())return;
-            JSONObject owner=columnId.isEmpty()?board:column;
             String buttonId=click.getStringExtra(BoardWidget.BUTTON);
-            if(buttonId==null||BoardWidget.find(BoardWidget.array(owner,"buttons"),buttonId)==null)return;
+            if(buttonId==null||!BoardButtons.validId(buttonId))return;
             BoardButtons.Event event=new BoardButtons.Event(boardId,columnId.isEmpty()?"board":"column",
                     columnId.isEmpty()?boardId:columnId,buttonId,"tap");
-            startActivity(MainActivity.widgetButtonIntent(this,event));
+            try {
+                if(MainActivity.runWidgetButton(this,event))
+                    Toast.makeText(this,R.string.board_widget_automation_applied,Toast.LENGTH_SHORT).show();
+            } catch(Exception error) {
+                android.util.Log.w("CodeKanbanWidget","Could not run widget button",error);
+                Toast.makeText(this,R.string.board_widget_automation_failed,Toast.LENGTH_SHORT).show();
+            }
             return;
         }
+        JSONObject board = BoardWidget.find(BoardWidget.boards(this), boardId);
+        JSONObject column = BoardWidget.find(BoardWidget.array(board, "columns"), columnId);
         if (column == null) return;
 
         String cardId = click.getStringExtra(BoardWidget.ITEM);

@@ -33,9 +33,25 @@ final class CloudSync {
     private CollectionReference collection(String user){return db.collection("users").document(user).collection("records");}
     private AtomicFile file(String user){return new AtomicFile(new File(ViewAs.active()?context.getCacheDir():context.getFilesDir(),ViewAs.scope()+"cloud-"+CloudRecords.id("user",user,"")+".json"));}
     private void persist(CloudReplica state,String user)throws Exception{AtomicFile file=file(user);FileOutputStream out=file.startWrite();try{out.write(state.json().toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);}catch(Exception e){file.failWrite(out);throw e;}}
+    private void loadReplica(FirebaseUser user)throws Exception{
+        String account=ViewAs.uid(user);
+        if(replica!=null&&uid.equals(account))return;
+        try(InputStream in=file(account).openRead();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] bytes=new byte[8192];int n;
+            while((n=in.read(bytes))!=-1)out.write(bytes,0,n);
+            CloudReplica loaded=CloudReplica.read(new JSONObject(out.toString("UTF-8")));
+            uid=account;replica=loaded;
+        }
+    }
+    void widgetSaved(JSONObject data){
+        FirebaseUser user=auth.getCurrentUser();
+        if(user==null||!linked())return;
+        try{loadReplica(user);localSaved(data);}
+        catch(Exception error){update("Local widget changes saved. Cloud cache unavailable: "+error.getMessage());}
+    }
     private void start(){
         FirebaseUser user=auth.getCurrentUser();if(user==null||!linked())return;
-        try{if(replica==null||!uid.equals(ViewAs.uid(user))){uid=ViewAs.uid(user);try(InputStream in=file(uid).openRead();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] bytes=new byte[8192];int n;while((n=in.read(bytes))!=-1)out.write(bytes,0,n);replica=CloudReplica.read(new JSONObject(out.toString("UTF-8")));}}
+        try{loadReplica(user);
             if(listener!=null)return;final String account=uid;final CloudReplica session=replica;
             // Capture edits made locally while signed out or while this screen was stopped.
             Host current=host.get();if(current!=null)localSaved(current.cloudData());if(blocked)return;
